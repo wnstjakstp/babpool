@@ -30,11 +30,10 @@ bappool:
     prior-mean: 3.00     # 베이지안 사전 평균 m
     prior-weight: 5      # 베이지안 사전 가중 C
   ai:
-    base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
-    api-key: ${GMS_KEY:}
-    chat-model: ${LLM_MODEL:gpt-4.1-mini}
-    embedding-model: ${EMBEDDING_MODEL:text-embedding-3-small}
-    timeout-seconds: 20
+    # 밥풀 AI 서버(FastAPI). GMS 키는 스프링이 아니라 bappool-ai/.env 에 넣는다.
+    server-url: ${AI_SERVER_URL:http://localhost:8000}
+    timeout-seconds: 30
+    summary-on-startup: ${AI_SUMMARY_ON_STARTUP:false}   # true 면 서버 시작 때 요약 일괄 생성 (시연 준비용)
 
 logging:
   level:
