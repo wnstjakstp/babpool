@@ -24,6 +24,7 @@ public class ReviewResponse {
     private String content;
     private LocalDate visitDate;
     private Integer helpfulCount;
+    private boolean helpedByMe;     // 로그인한 내가 도움돼요를 눌렀는지 (비로그인이면 false)
     private BigDecimal appliedWeight;
     private LocalDateTime createdAt;
     private String imageUrlsCsv;    // SQL GROUP_CONCAT 결과 (화면에는 imageUrls 로 나감)

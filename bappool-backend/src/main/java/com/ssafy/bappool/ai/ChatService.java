@@ -61,10 +61,24 @@ public class ChatService {
         Integer maxPrice = parsed.path("maxPrice").isInt() ? parsed.path("maxPrice").asInt() : null;
 
         // 2) SQL 후보. 너무 좁으면 조건을 하나씩 푼다
+        //    실제로 쓴 조건(used*)을 따로 기억해 두고, 화면의 "찾은 조건"에는 그것만 보여 준다
+        Integer usedDistrict = districtId, usedCategory = categoryId, usedMax = maxPrice;
         List<ChatCandidate> cands = chatMapper.findCandidates(districtId, categoryId, maxPrice, CANDIDATES);
-        if (cands.isEmpty() && categoryId != null) cands = chatMapper.findCandidates(districtId, null, maxPrice, CANDIDATES);
-        if (cands.isEmpty() && maxPrice != null) cands = chatMapper.findCandidates(districtId, null, null, CANDIDATES);
-        if (cands.isEmpty()) cands = chatMapper.findCandidates(null, null, null, CANDIDATES);
+        if (cands.isEmpty() && categoryId != null) {
+            usedCategory = null;
+            cands = chatMapper.findCandidates(districtId, null, maxPrice, CANDIDATES);
+        }
+        if (cands.isEmpty() && maxPrice != null) {
+            usedCategory = null; usedMax = null;
+            cands = chatMapper.findCandidates(districtId, null, null, CANDIDATES);
+        }
+        if (cands.isEmpty()) {
+            usedDistrict = null; usedCategory = null; usedMax = null;
+            cands = chatMapper.findCandidates(null, null, null, CANDIDATES);
+        }
+        boolean relaxed = !java.util.Objects.equals(usedDistrict, districtId)
+                || !java.util.Objects.equals(usedCategory, categoryId)
+                || !java.util.Objects.equals(usedMax, maxPrice);
         Map<Long, ChatCandidate> byId = cands.stream()
                 .collect(Collectors.toMap(ChatCandidate::getRestaurantId, c -> c, (a, b) -> a, LinkedHashMap::new));
 
@@ -101,8 +115,11 @@ public class ChatService {
         res.put("sessionId", sessionId);
         res.put("answer", answer);
         res.put("recommendations", recs);
-        res.put("conditions", Map.of("district", nullable(parsed.path("district")), "category", nullable(parsed.path("category")),
-                "maxPrice", maxPrice == null ? "" : maxPrice));
+        res.put("conditions", Map.of(
+                "district", usedDistrict == null ? "" : nullable(parsed.path("district")),
+                "category", usedCategory == null ? "" : nullable(parsed.path("category")),
+                "maxPrice", usedMax == null ? "" : usedMax));
+        res.put("relaxed", relaxed);   // true = 조건에 맞는 가게가 없어 조건을 넓혀서 찾았음
         return res;
     }
 

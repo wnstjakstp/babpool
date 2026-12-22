@@ -30,9 +30,15 @@ public class ReviewService {
     // ===================== 조회 =====================
 
     /** API-R01 음식점 후기 목록 (sort = trust | latest | rating) */
-    public PageResponse<ReviewResponse> listByRestaurant(Long restaurantId, String sort, Integer page, Integer size) {
+    public PageResponse<ReviewResponse> listByRestaurant(Long restaurantId, String sort, Integer page, Integer size, Long userId) {
         int p = PageResponse.clampPage(page), s = PageResponse.clampSize(size);
         List<ReviewResponse> list = reviewMapper.findByRestaurant(restaurantId, sort, s, p * s);
+        // 로그인했으면 이 페이지 후기 중 내가 도움돼요 누른 것만 한 번에 조회해서 표시
+        if (userId != null && !list.isEmpty()) {
+            List<Long> ids = list.stream().map(ReviewResponse::getReviewId).toList();
+            java.util.Set<Long> helped = new java.util.HashSet<>(reviewMapper.findHelpedReviewIds(userId, ids));
+            list.forEach(r -> r.setHelpedByMe(helped.contains(r.getReviewId())));
+        }
         return PageResponse.of(list, p, s, reviewMapper.countByRestaurant(restaurantId));
     }
 

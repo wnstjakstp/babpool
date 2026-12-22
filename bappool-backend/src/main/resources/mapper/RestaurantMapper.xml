@@ -23,6 +23,9 @@
             <if test="districtId != null">AND r.district_id = #{districtId}</if>
             <if test="categoryId != null">AND r.category_id = #{categoryId}</if>
             <if test="priceLevel != null">AND r.price_level = #{priceLevel}</if>
+            <!-- 배지 필터: RatingBadge 기준과 같게 (명예 4.00 이상, 추천 3.50 이상) -->
+            <if test="badge == 'HONOR'">AND s.weighted_score &gt;= 4.00</if>
+            <if test="badge == 'RECOMMENDED'">AND s.weighted_score &gt;= 3.50</if>
             <if test="keywords != null">
                 <foreach collection="keywords" item="kw">
                     AND (r.name LIKE CONCAT('%', #{kw}, '%')

@@ -10,6 +10,9 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 
@@ -32,7 +35,14 @@ public class WebConfig implements WebMvcConfigurer {
     /** 업로드한 사진을 /uploads/** 주소로 보여준다 */
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        String location = Paths.get(uploadDir).toAbsolutePath().normalize().toUri().toString();
+        Path dir = Paths.get(uploadDir).toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(dir);   // 폴더가 없으면 먼저 만든다 (없으면 주소 끝 / 가 빠져 사진을 못 찾음)
+        } catch (IOException e) {
+            throw new IllegalStateException("업로드 폴더를 만들 수 없어요: " + dir, e);
+        }
+        String location = dir.toUri().toString();
+        if (!location.endsWith("/")) location += "/";   // 폴더 주소는 반드시 / 로 끝나야 한다
         registry.addResourceHandler("/uploads/**").addResourceLocations(location);
     }
 
