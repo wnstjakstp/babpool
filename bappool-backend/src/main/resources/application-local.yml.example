@@ -3,6 +3,4 @@ spring:
   datasource:
     username: ssafy
     password: ssafy
-bappool:
-  ai:
-    api-key: 여기에_GMS_KEY
+# GMS 키는 여기가 아니라 bappool-ai/.env 에 넣는다.

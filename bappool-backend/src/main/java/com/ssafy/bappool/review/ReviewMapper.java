@@ -25,6 +25,7 @@ public interface ReviewMapper {
     int changeHelpfulCount(@Param("reviewId") Long reviewId, @Param("delta") int delta);
     int insertHelpful(@Param("reviewId") Long reviewId, @Param("userId") Long userId);
     int deleteHelpful(@Param("reviewId") Long reviewId, @Param("userId") Long userId);
+    List<Long> findHelpedReviewIds(@Param("userId") Long userId, @Param("reviewIds") List<Long> reviewIds);
     int insertReport(@Param("reviewId") Long reviewId, @Param("reporterId") Long reporterId,
                      @Param("reason") String reason, @Param("detail") String detail);
     int countReporters(@Param("reviewId") Long reviewId);

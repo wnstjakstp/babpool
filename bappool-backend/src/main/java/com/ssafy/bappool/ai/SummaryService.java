@@ -1,29 +1,26 @@
 package com.ssafy.bappool.ai;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ssafy.bappool.common.exception.ApiException;
 import com.ssafy.bappool.common.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** F19 AI 후기 요약 (3단계, 김민서). 조회(AI01)·생성(ADM06)·04:00 배치 */
+/** F19 AI 후기 요약. 조회(AI01)·생성(ADM06)·04:00 배치. 요약 자체는 FastAPI(/ai/summary)가 만든다 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SummaryService {
     private static final int MIN_REVIEWS = 5;
     private final SummaryMapper summaryMapper;
-    private final LlmClient llm;
-    private final ObjectMapper om = new ObjectMapper();
+    private final AiServerClient aiServer;
 
     /** API-AI01 */
     public Map<String, Object> get(Long restaurantId) {
@@ -37,14 +34,15 @@ public class SummaryService {
         List<Map<String, Object>> reviews = summaryMapper.selectTopReviews(restaurantId, 30);
         if (reviews.size() < MIN_REVIEWS) throw new ApiException(ErrorCode.NO_SUMMARY);
 
-        StringBuilder sb = new StringBuilder("후기 목록 (Lv 이 높을수록 믿을 만한 작성자):\n");
+        // FastAPI 로 보낼 모양: {restaurantName, reviews:[{trustLevel, rating, content}]}
+        List<Map<String, Object>> payload = new ArrayList<>();
         long lastId = 0;
         for (Map<String, Object> r : reviews) {
-            sb.append("- [Lv").append(r.get("trustLevel")).append(", 별점 ").append(r.get("rating"))
-              .append("] ").append(r.get("content")).append('\n');
+            payload.add(Map.of("trustLevel", r.get("trustLevel"), "rating", r.get("rating"), "content", r.get("content")));
             lastId = Math.max(lastId, ((Number) r.get("reviewId")).longValue());
         }
-        JsonNode out = llm.chatJson(loadPrompt("prompts/summary.txt"), sb.toString());
+        String name = summaryMapper.findRestaurantName(restaurantId);
+        JsonNode out = aiServer.post("/ai/summary", Map.of("restaurantName", name == null ? "" : name, "reviews", payload));
 
         Map<String, Object> row = new HashMap<>();
         row.put("restaurantId", restaurantId);
@@ -55,9 +53,8 @@ public class SummaryService {
         row.put("keywords", out.path("keywords").toString());
         row.put("basedReviewCount", reviews.size());
         row.put("lastReviewId", lastId);
-        row.put("model", llm.getChatModel());
+        row.put("model", out.path("model").asText("unknown"));
         summaryMapper.upsert(row);
-        // TODO(민서, 4단계): 여기서 RagIndexService.rebuild(restaurantId) 호출
     }
 
     /** 매일 04:00 (평점 03:00 이후). 실패한 가게는 건너뛰고 다음 배치에서 다시 */
@@ -65,14 +62,6 @@ public class SummaryService {
     public void nightly() {
         for (Long id : summaryMapper.findDueRestaurantIds()) {
             try { generate(id); } catch (Exception e) { log.warn("summary failed: {}", id, e); }
-        }
-    }
-
-    private String loadPrompt(String path) {
-        try {
-            return new String(new ClassPathResource(path).getInputStream().readAllBytes(), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new ApiException(ErrorCode.INTERNAL_ERROR);
         }
     }
 }

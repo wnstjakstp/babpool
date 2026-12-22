@@ -24,8 +24,9 @@ public class ReviewController {
     public PageResponse<ReviewResponse> list(@PathVariable Long id,
                                              @RequestParam(defaultValue = "trust") String sort,
                                              @RequestParam(required = false) Integer page,
-                                             @RequestParam(required = false) Integer size) {
-        return reviewService.listByRestaurant(id, sort, page, size);
+                                             @RequestParam(required = false) Integer size,
+                                             @LoginUser(required = false) SessionUser user) {
+        return reviewService.listByRestaurant(id, sort, page, size, user == null ? null : user.userId());
     }
 
     /** API-R02 */

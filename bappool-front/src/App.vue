@@ -1,11 +1,7 @@
 <script setup>
-import { onMounted } from 'vue'
 import AppNav from '@/components/AppNav.vue'
 import ToastHost from '@/components/ToastHost.vue'
-import { useAuthStore } from '@/stores/auth'
-
-const auth = useAuthStore()
-onMounted(() => auth.fetchMe()) // 새로고침해도 세션이 살아 있으면 로그인 상태 복구
+// 로그인 상태 복구(GET /auth/me)는 router/index.js의 beforeEach가 첫 화면에서 한 번만 한다
 </script>
 
 <template>

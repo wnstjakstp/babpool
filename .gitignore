@@ -14,3 +14,9 @@ bappool-backend/src/main/resources/application-local.yml
 bappool-front/node_modules/
 bappool-front/dist/
 bappool-front/.env.local
+
+# AI 서버 (FastAPI)
+bappool-ai/.env
+bappool-ai/.venv/
+__pycache__/
+.pytest_cache/

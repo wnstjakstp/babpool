@@ -7,6 +7,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -42,6 +45,20 @@ public class GlobalExceptionHandler {
         log.warn("duplicate key", e);
         ErrorCode c = ErrorCode.VALIDATION_ERROR;
         return ResponseEntity.status(409).body(ErrorResponse.of(c, "이미 처리된 요청이에요"));
+    }
+
+    /** 없는 주소 (예: http://localhost:8080/ 처럼 API 가 아닌 경로) → 500 이 아니라 404 */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException e) {
+        ErrorCode c = ErrorCode.NOT_FOUND;
+        return ResponseEntity.status(c.getStatus()).body(ErrorResponse.of(c, "없는 주소예요: /" + e.getResourcePath()));
+    }
+
+    /** 필수 쿼리 파라미터 누락, JSON 형식 오류 → 400 */
+    @ExceptionHandler({MissingServletRequestParameterException.class, HttpMessageNotReadableException.class})
+    public ResponseEntity<ErrorResponse> handleBadRequest(Exception e) {
+        ErrorCode c = ErrorCode.VALIDATION_ERROR;
+        return ResponseEntity.status(c.getStatus()).body(ErrorResponse.of(c, "요청 형식이 올바르지 않아요"));
     }
 
     @ExceptionHandler(Exception.class)

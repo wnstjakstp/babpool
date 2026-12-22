@@ -23,6 +23,9 @@
             <if test="districtId != null">AND r.district_id = #{districtId}</if>
             <if test="categoryId != null">AND r.category_id = #{categoryId}</if>
             <if test="priceLevel != null">AND r.price_level = #{priceLevel}</if>
+            <!-- 배지 필터: RatingBadge 기준과 같게 (명예 4.00 이상, 추천 3.50 이상) -->
+            <if test="badge == 'HONOR'">AND s.weighted_score &gt;= 4.00</if>
+            <if test="badge == 'RECOMMENDED'">AND s.weighted_score &gt;= 3.50</if>
             <if test="keywords != null">
                 <foreach collection="keywords" item="kw">
                     AND (r.name LIKE CONCAT('%', #{kw}, '%')
@@ -34,7 +37,7 @@
     </sql>
 
     <select id="search" resultType="com.ssafy.bappool.restaurant.dto.RestaurantCard">
-        SELECT <include refid="cardColumns"/>
+        SELECT <include refid="cardColumns"/>, <include refid="favoriteColumn"/>
         <include refid="fromJoin"/>
         <include refid="where"/>
         <!-- 정렬은 ${} 대신 choose 로 허용 목록만 -->
@@ -52,8 +55,9 @@
 
     <select id="findDetail" resultType="com.ssafy.bappool.restaurant.dto.RestaurantDetail">
         SELECT <include refid="cardColumns"/>,
-               r.district_id, r.category_id, r.road_address, r.phone, r.opening_hours, r.status,
-               s.taste_avg, s.service_avg, s.mood_avg, s.value_avg, s.rating_hist
+        r.district_id, r.category_id, r.road_address, r.phone, r.opening_hours, r.status,
+        s.taste_avg, s.service_avg, s.mood_avg, s.value_avg, s.rating_hist,
+        <include refid="favoriteColumn"/>
         <include refid="fromJoin"/>
         WHERE r.restaurant_id = #{restaurantId}
     </select>
@@ -61,4 +65,53 @@
     <select id="existsOpen" resultType="boolean">
         SELECT COUNT(*) > 0 FROM restaurants WHERE restaurant_id = #{restaurantId} AND status = 'OPEN'
     </select>
+
+    <!-- ===== 찜 (김민서) ===== -->
+
+    <!-- 로그인했으면 "내가 이 가게를 찜했나?"를 1/0 으로, 비로그인이면 무조건 0(false) -->
+    <sql id="favoriteColumn">
+        <choose>
+            <when test="userId != null">
+                EXISTS (SELECT 1 FROM favorites f
+                WHERE f.user_id = #{userId} AND f.restaurant_id = r.restaurant_id) AS favorite
+            </when>
+            <otherwise>FALSE AS favorite</otherwise>
+        </choose>
+    </sql>
+
+    <!-- S06 찜하기: 이미 찜했으면 IGNORE 가 조용히 넘어간다 (PK = user_id + restaurant_id) -->
+    <insert id="insertFavorite">
+        INSERT IGNORE INTO favorites (user_id, restaurant_id, created_at)
+        VALUES (#{userId}, #{restaurantId}, NOW())
+    </insert>
+
+    <!-- S07 찜 취소: 찜한 적이 없으면 0줄 삭제되고 끝 -->
+    <delete id="deleteFavorite">
+        DELETE FROM favorites WHERE user_id = #{userId} AND restaurant_id = #{restaurantId}
+    </delete>
+
+    <select id="findFavorites" resultType="com.ssafy.bappool.restaurant.dto.RestaurantCard">
+        SELECT <include refid="cardColumns"/>, TRUE AS favorite
+        <include refid="fromJoin"/>
+        JOIN favorites f ON f.restaurant_id = r.restaurant_id <!-- 찜 기록 있는 애들 가게 번호끼리 이어 붙이기-->
+        WHERE f.user_id = #{userId} AND r.status = 'OPEN'
+        ORDER BY f.created_at DESC
+    </select>
+
+    <!-- ===== 지도 ===== -->
+
+    <!-- S04 지도 범위 안: 남서~북동 네모 안의 영업 중 가게, 점수 높은 순 최대 200곳 -->
+    <select id="findInBounds" resultType="com.ssafy.bappool.restaurant.dto.RestaurantCard">
+        SELECT <include refid="cardColumns"/>, <include refid="favoriteColumn"/>
+        <include refid="fromJoin"/>
+        WHERE r.status = 'OPEN'
+          AND r.lat BETWEEN #{swLat} AND #{neLat}
+          AND r.lng BETWEEN #{swLng} AND #{neLng}
+          <if test="categoryId != null">AND r.category_id = #{categoryId}</if>
+        ORDER BY s.weighted_score IS NULL, s.weighted_score DESC
+        LIMIT 200
+    </select>
+
+
+
 </mapper>

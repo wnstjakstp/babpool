@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@org.springframework.core.annotation.Order(10)  // 점수 계산 먼저, AI 요약(SummaryInitRunner, 100)은 그 뒤
 public class RatingInitRunner implements ApplicationRunner {
     private final RatingService ratingService;
     private final StatsCountMapper statsCountMapper;

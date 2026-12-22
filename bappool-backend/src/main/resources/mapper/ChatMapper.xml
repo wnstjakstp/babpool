@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.ai.ChatMapper">
+
+    <!-- 카드 컬럼·JOIN 은 RestaurantMapper.xml 것을 그대로 가져다 쓴다 (전체 namespace 로 include) -->
+    <sql id="candidateSelect">
+        SELECT <include refid="com.ssafy.bappool.restaurant.RestaurantMapper.cardColumns"/>,
+               r.road_address, a.one_line, a.pros, a.keywords
+        <include refid="com.ssafy.bappool.restaurant.RestaurantMapper.fromJoin"/>
+        LEFT JOIN restaurant_ai_summaries a ON a.restaurant_id = r.restaurant_id
+    </sql>
+
+    <select id="findCandidates" resultType="com.ssafy.bappool.ai.ChatCandidate">
+        <include refid="candidateSelect"/>
+        <where>
+            r.status = 'OPEN'
+            <if test="districtId != null">AND r.district_id = #{districtId}</if>
+            <if test="categoryId != null">AND r.category_id = #{categoryId}</if>
+            <if test="maxPrice != null">AND r.price_level &lt;= #{maxPrice}</if>
+        </where>
+        ORDER BY s.weighted_score IS NULL, s.weighted_score DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="findCardsByIds" resultType="com.ssafy.bappool.ai.ChatCandidate">
+        <include refid="candidateSelect"/>
+        WHERE r.restaurant_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="findSession" resultType="map">
+        SELECT session_id AS sessionId, user_id AS userId FROM chat_sessions WHERE session_id = #{sessionId}
+    </select>
+
+    <insert id="insertSession">
+        INSERT INTO chat_sessions (session_id, user_id, created_at) VALUES (#{sessionId}, #{userId}, NOW())
+    </insert>
+
+    <insert id="insertMessage">
+        INSERT INTO chat_messages (session_id, role, content, cited_restaurant_ids, created_at)
+        VALUES (#{sessionId}, #{role}, #{content}, #{citedIds}, NOW())
+    </insert>
+
+    <select id="findRecentMessages" resultType="map">
+        SELECT role, content FROM (
+            SELECT message_id, role, content FROM chat_messages
+            WHERE session_id = #{sessionId} ORDER BY message_id DESC LIMIT #{limit}
+        ) t ORDER BY message_id
+    </select>
+
+    <select id="findMessages" resultType="map">
+        SELECT message_id AS messageId, role, content, cited_restaurant_ids AS citedRestaurantIds, created_at AS createdAt
+        FROM chat_messages WHERE session_id = #{sessionId} ORDER BY message_id
+    </select>
+</mapper>
