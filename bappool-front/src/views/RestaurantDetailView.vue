@@ -93,7 +93,7 @@ function share() { navigator.clipboard?.writeText(location.href); toast.show('�
         </div>
         <div class="divider" />
         <div class="facts">후기 {{ r.reviewCount }} · 반영 가중치 합 {{ r.weightSum }}<br />맛 {{ r.tasteAvg ?? '-' }} · 서비스 {{ r.serviceAvg ?? '-' }} · 분위기 {{ r.moodAvg ?? '-' }} · 가성비 {{ r.valueAvg ?? '-' }}</div>
-        <button class="btn btn-tint btn-sm why" @click="showBasis = true">왜 이 점수? <Icon name="chev" :size="15" /></button>
+        <button class="btn btn-line btn-sm why" @click="showBasis = true">왜 이 점수? <Icon name="chev" :size="15" /></button>
       </div>
 
       <div class="tabs">

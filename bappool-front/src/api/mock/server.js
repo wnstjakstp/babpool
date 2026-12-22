@@ -128,8 +128,10 @@ const routes = [
     const q = body.message || ''
     const d = districts.find((x) => q.includes(x.name.replace('구', ''))) || districts[0]
     const c = categories.find((x) => q.includes(x.name))
-    const picks = restaurants.filter((r) => r.districtId === d.districtId && (!c || r.categoryId === c.categoryId) && !r.collecting).sort(sorters.score).slice(0, 3)
+    const maxPrice = /가성비|저렴|싼/.test(q) ? 2 : null
+    const picks = restaurants.filter((r) => r.districtId === d.districtId && (!c || r.categoryId === c.categoryId) && (!maxPrice || r.priceLevel <= maxPrice) && !r.collecting).sort(sorters.score).slice(0, 3)
     return { sessionId: body.sessionId || crypto.randomUUID(),
+      conditions: { district: d.name, category: c?.name || '', maxPrice: maxPrice || '' },
       answer: `${d.name}${c ? ' · ' + c.name : ''} 조건으로 ${picks.length}곳을 골랐어요. 점수와 가격은 밥풀 DB 값 그대로예요.`,
       recommendations: picks.map((r, i) => ({ ...card(r), reason: ['신뢰 리뷰어 평가가 가장 높아요', '혼밥하기 좋고 회전이 빨라요', '가격 대비 만족도가 높아요'][i] })) }
   }],

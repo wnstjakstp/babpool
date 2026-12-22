@@ -114,7 +114,7 @@ onMounted(async () => {
         <template v-if="loading && !items.length"><div v-for="i in 5" :key="i" class="skeleton" style="height:84px;margin:8px 12px" /></template>
         <EmptyState v-else-if="!filtered.length" title="이 지역엔 조건에 맞는 가게가 없어요" desc="지도를 옮기거나 넓혀서 다시 찾아보세요. 필터를 줄이면 더 많은 가게가 보여요.">
           <button class="btn btn-gray btn-sm" @click="resetFilter">필터 초기화</button>
-          <button class="btn btn-tint btn-sm" @click="router.push('/chat')">AI에게 물어보기</button>
+          <button class="btn btn-line btn-sm" @click="router.push('/chat')">AI에게 물어보기</button>
         </EmptyState>
         <RestaurantRow v-for="r in filtered" v-else :key="r.restaurantId" :r="r" :active="r.restaurantId === selectedId" @click="select(r.restaurantId)" />
       </div>

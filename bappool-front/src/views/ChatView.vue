@@ -5,14 +5,14 @@ import Icon from '@/components/Icon.vue'
 import KakaoMap from '@/components/KakaoMap.vue'
 import ScoreBadge from '@/components/ScoreBadge.vue'
 import { aiApi } from '@/api'
-import { gradeOf, scoreText } from '@/utils/score'
+import { gradeOf, scoreText, PRICE_MAX } from '@/utils/score'
 import { tone } from '@/utils/format'
 
 const msgs = ref([{ role: 'ai', text: '안녕하세요! 지역, 음식, 가격, 분위기를 말해 주시면 밥풀 점수가 높은 곳으로 골라 드릴게요.', recs: [] }])
 const input = ref(''); const sending = ref(false); const sessionId = ref(null)
 const box = ref(null); const mapRef = ref(null)
 const recs = computed(() => [...msgs.value].reverse().find((m) => m.recs?.length)?.recs || [])
-const labels = computed(() => Object.fromEntries(recs.value.map((r, i) => [r.restaurantId, `${i + 1} ${r.name.split(' ')[0]}`])))
+const labels = computed(() => Object.fromEntries(recs.value.map((r, i) => [r.restaurantId, { no: i + 1, name: r.name }])))
 const quick = ['강남역 혼밥하기 좋은 일식', '마포 데이트하기 좋은 양식', '종로 가성비 한식']
 
 async function send(text = input.value) {
@@ -29,11 +29,10 @@ async function send(text = input.value) {
     msgs.value.push({ role: 'ai', text: e.code === 'NOT_IMPLEMENTED' ? '챗봇 API(AI02)가 아직 준비 중이에요.' : e.message || '잠시 후 다시 시도해 주세요.', recs: [] })
   } finally { sending.value = false; scroll() }
 }
-// AI가 질문에서 뽑은 조건 → "강남구 · 일식 · ₩₩ 이하" (빈 값은 빼고 이어 붙인다)
+// AI가 질문에서 뽑은 조건 → "강남구 · 일식 · 2만원 이하" (빈 값은 빼고 이어 붙인다)
 function condText(c) {
   if (!c) return ''
-  const price = c.maxPrice ? '₩'.repeat(c.maxPrice) + ' 이하' : ''
-  return [c.district, c.category, price].filter(Boolean).join(' · ')
+  return [c.district, c.category, PRICE_MAX[c.maxPrice]].filter(Boolean).join(' · ')
 }
 
 function scroll() { nextTick(() => box.value && (box.value.scrollTop = box.value.scrollHeight)) }
