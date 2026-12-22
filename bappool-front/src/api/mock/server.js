@@ -73,7 +73,9 @@ const routes = [
   }],
   ['get', /^\/restaurants\/(\d+)$/, ({ m }) => {
     const r = restaurants.find((x) => x.restaurantId === +m[1]); if (!r) throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
-    const hist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; reviewsOf(r.restaurantId).forEach((v) => hist[Math.round(v.rating)]++)
+    // 가짜 후기는 24개까지만 만들어 두므로, 그 비율을 전체 후기 수에 맞춰 늘린다 (합계 = reviewCount)
+    const hist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; const all = reviewsOf(r.restaurantId)
+    for (let i = 0; i < r.reviewCount; i++) hist[Math.round(all[i % all.length].rating)]++
     return { ...card(r), roadAddress: r.roadAddress, phone: r.phone, openingHours: r.openingHours, status: r.status,
       tasteAvg: r.tasteAvg, serviceAvg: r.serviceAvg, moodAvg: r.moodAvg, valueAvg: r.valueAvg, ratingHist: JSON.stringify(hist) }
   }],
@@ -116,8 +118,23 @@ const routes = [
     for (const r of restaurants.slice(0, 60)) { const v = reviewsOf(r.restaurantId).find((x) => x.reviewId === +m[1]); if (v) return v }
     throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
   }],
-  ['put', /^\/reviews\/(\d+)$/, ({ body }) => { need(); return body }],
-  ['delete', /^\/reviews\/(\d+)$/, () => { need(); return {} }],
+  ['put', /^\/reviews\/(\d+)$/, ({ m, body }) => {
+    need()
+    for (const r of restaurants) { const v = reviewsOf(r.restaurantId).find((x) => x.reviewId === +m[1]); if (v) return Object.assign(v, body) }
+    throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
+  }],
+  ['delete', /^\/reviews\/(\d+)$/, ({ m }) => {
+    need()
+    for (const r of restaurants) {
+      const list = reviewsOf(r.restaurantId); const i = list.findIndex((x) => x.reviewId === +m[1])
+      if (i < 0) continue
+      const w = list[i].appliedWeight, sum = r.weightSum + 5
+      r.weightedScore = +((r.weightedScore * sum - w * list[i].rating) / (sum - w)).toFixed(2)
+      r.weightSum = +(r.weightSum - w).toFixed(2); r.reviewCount--; list.splice(i, 1)
+      return {}
+    }
+    throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
+  }],
   ['post', /^\/reviews\/(\d+)\/helpful$/, () => { need(); return {} }],
   ['delete', /^\/reviews\/(\d+)\/helpful$/, () => { need(); return {} }],
   ['post', /^\/reviews\/(\d+)\/reports$/, () => { need(); return {} }],

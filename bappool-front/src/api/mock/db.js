@@ -38,7 +38,12 @@ const COMMENTS = [
   '분위기가 좋아서 데이트로 추천해요.', '재료가 신선한 게 느껴져요.', '조금 짜지만 재방문 의사 있어요.',
   '주차가 어려운 편이에요.', '디저트까지 완벽했어요.', '가성비는 아쉬웠어요.',
 ]
-const NICKS = ['맛탐정', '미식일기', '점심요정', '국밥러버', '혼밥장인', '먹깨비', '빵순이', '라멘덕후', 'new01', 'new02', 'new07']
+// 한 사람은 어디서나 같은 등급이다: [닉네임, 신뢰도 등급]
+const NICKS = [['맛탐정', 5], ['미식일기', 5], ['점심요정', 4], ['국밥러버', 4], ['혼밥장인', 5], ['먹깨비', 3], ['빵순이', 3], ['라멘덕후', 4],
+  ['퇴근길한잔', 3], ['면요정', 4], ['주말브런치', 2], ['만두덕후', 4], ['골목탐험가', 5], ['냉면장인', 3], ['카페순례', 2], ['동네한바퀴', 3],
+  ['야식대장', 2], ['점심고민중', 3], ['반찬투정', 2], ['새내기01', 1], ['새내기02', 1], ['새내기07', 1], ['오늘뭐먹지', 4], ['단골손님', 3]]
+const star = (v) => Math.min(5, Math.max(1, Math.round(v * 2) / 2))
+const avg = (v) => +Math.min(5, Math.max(1, v)).toFixed(1)
 
 const badgeOf = (s, w) => (w < 3 ? null : s >= 4 ? 'HONOR' : s >= 3.5 ? 'RECOMMENDED' : s >= 3 ? 'NORMAL' : 'BELOW')
 
@@ -68,7 +73,7 @@ function makeRestaurants() {
         status: 'OPEN',
         weightedScore: reviewCount ? weighted : null, simpleAvg: reviewCount ? simple : null,
         reviewCount, weightSum, badge, collecting: !badge,
-        tasteAvg: +(simple + 0.2).toFixed(1), serviceAvg: +(simple - 0.1).toFixed(1), moodAvg: +(simple - 0.2).toFixed(1), valueAvg: +(simple - 0.3).toFixed(1),
+        
       })
       id++
     }
@@ -77,6 +82,11 @@ function makeRestaurants() {
   Object.assign(list[0], { name: '스시 하루 강남', categoryId: 2, categoryName: '일식', priceLevel: 3, weightedScore: 4.21, simpleAvg: 4.38, reviewCount: 64, weightSum: 41.2, badge: 'HONOR', collecting: false, lat: 37.4986, lng: 127.0283 })
   Object.assign(list[1], { name: '을지 돈카츠 역삼점', categoryId: 2, categoryName: '일식', priceLevel: 2, weightedScore: 4.05, simpleAvg: 4.21, reviewCount: 41, weightSum: 28.4, badge: 'HONOR', collecting: false, lat: 37.5007, lng: 127.0365 })
   Object.assign(list[2], { name: '밥풀식당 강남점', categoryId: 1, categoryName: '한식', priceLevel: 2, weightedScore: 3.82, simpleAvg: 4.67, reviewCount: 27, weightSum: 12.9, badge: 'RECOMMENDED', collecting: false, lat: 37.5038, lng: 127.0249 })
+  // 항목별 평균은 단순 평균 근처 값으로, 1~5점 안에서
+  for (const x of list) {
+    const s = x.simpleAvg
+    Object.assign(x, s == null ? { tasteAvg: null, serviceAvg: null, moodAvg: null, valueAvg: null } : { tasteAvg: avg(s + 0.2), serviceAvg: avg(s - 0.1), moodAvg: avg(s - 0.2), valueAvg: avg(s - 0.3) })
+  }
   return list
 }
 export const restaurants = makeRestaurants()
@@ -89,18 +99,21 @@ export function reviewsOf(restaurantId) {
   const r = rng(restaurantId * 7 + 3)
   const n = Math.min(rest?.reviewCount ?? 0, 24)
   const list = []
+  const from = Math.floor(r() * NICKS.length)
   for (let i = 0; i < n; i++) {
-    const lv = 1 + Math.floor(r() * 5)
-    const rating = Math.round((2.5 + r() * 2.5) * 2) / 2
-    const text = [COMMENTS[Math.floor(r() * COMMENTS.length)], COMMENTS[Math.floor(r() * COMMENTS.length)]].join(' ')
-    const day = 1 + Math.floor(r() * 27)
+    const [nickname, lv] = NICKS[(from + i) % NICKS.length]
+    const rating = star((lv >= 3 ? rest.weightedScore : rest.simpleAvg) + (r() - 0.5) * 1.6)
+    const c1 = Math.floor(r() * COMMENTS.length), c2 = (c1 + 1 + Math.floor(r() * (COMMENTS.length - 1))) % COMMENTS.length
+    const text = `${COMMENTS[c1]} ${COMMENTS[c2]}`
+    const month = 10 + Math.floor(r() * 3), day = 1 + Math.floor(r() * (month === 12 ? 20 : 27)) // 발표일(12/24)보다 미래 날짜가 나오지 않게
+    const visitDate = `2026-${month}-${String(day).padStart(2, '0')}`
     list.push({
       reviewId: restaurantId * 1000 + i, restaurantId, restaurantName: rest.name, userId: 10 + Math.floor(r() * 40),
-      nickname: NICKS[Math.floor(r() * NICKS.length)], trustLevel: lv, rating,
+      nickname, trustLevel: lv, rating,
       taste: rating, service: Math.max(1, rating - 0.5), mood: null, valueForMoney: rating,
-      content: text, visitDate: `2026-${String(10 + Math.floor(r() * 3)).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      content: text, visitDate,
       helpfulCount: Math.floor(r() * 20), appliedWeight: +((0.2 + 1.8 * (lv * 18) / 100)).toFixed(3),
-      createdAt: `2026-12-${String(day).padStart(2, '0')}T19:20:00`, imageUrls: [], helpedByMe: false,
+      createdAt: `${visitDate}T19:20:00`, imageUrls: [], helpedByMe: false,
     })
   }
   reviewCache.set(restaurantId, list)
