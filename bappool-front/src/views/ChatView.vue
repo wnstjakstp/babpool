@@ -3,10 +3,10 @@
 import { ref, nextTick, computed } from 'vue'
 import Icon from '@/components/Icon.vue'
 import KakaoMap from '@/components/KakaoMap.vue'
+import Thumb from '@/components/Thumb.vue'
 import ScoreBadge from '@/components/ScoreBadge.vue'
 import { aiApi } from '@/api'
 import { gradeOf, scoreText, PRICE_MAX } from '@/utils/score'
-import { tone } from '@/utils/format'
 
 const msgs = ref([{ role: 'ai', text: '안녕하세요! 지역, 음식, 가격, 분위기를 말해 주시면 밥풀 점수가 높은 곳으로 골라 드릴게요.', recs: [] }])
 const input = ref(''); const sending = ref(false); const sessionId = ref(null)
@@ -50,7 +50,7 @@ function scroll() { nextTick(() => box.value && (box.value.scrollTop = box.value
             <div class="bubble">{{ m.text }}</div>
             <div v-if="m.recs?.length" class="recs">
               <RouterLink v-for="(r, j) in m.recs" :key="r.restaurantId" :to="`/restaurants/${r.restaurantId}`" class="rec">
-                <span class="no">{{ j + 1 }}</span><span class="th" :style="{ background: tone(r.restaurantId) }" />
+                <span class="no">{{ j + 1 }}</span><Thumb :src="r.thumbnailUrl" :category="r.categoryName" :icon="24" class="th" />
                 <span class="info"><span class="nm"><b>{{ r.name }}</b><ScoreBadge :grade="gradeOf(r)" small /></span><small>{{ r.reason }}</small></span>
                 <strong>{{ scoreText(r) }}</strong>
               </RouterLink>
@@ -91,7 +91,7 @@ header b { font-size: 17px; } header p { font-size: 12px; color: var(--gray-600)
 .rec { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--gray-200); transition: box-shadow .15s; }
 .rec:hover { box-shadow: inset 0 0 0 1.5px var(--brand); }
 .no { width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex: none; }
-.th { width: 48px; height: 48px; border-radius: 10px; flex: none; }
+.th { width: 56px; height: 56px; }
 .info { flex: 1; min-width: 0; } .nm { display: flex; gap: 6px; align-items: center; font-size: 14px; }
 .info small { display: block; font-size: 12px; color: var(--gray-600); margin-top: 2px; }
 .rec strong { font-size: 17px; color: var(--brand); }

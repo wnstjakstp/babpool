@@ -3,11 +3,12 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import Thumb from '@/components/Thumb.vue'
 import StarRating from '@/components/StarRating.vue'
 import { restaurantApi, reviewApi, uploadApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/stores/toast'
-import { today, tone } from '@/utils/format'
+import { today } from '@/utils/format'
 
 const route = useRoute(); const router = useRouter()
 const auth = useAuthStore(); const toast = useToast()
@@ -70,7 +71,7 @@ onMounted(async () => {
     <div class="wrap">
       <form class="card form" @submit.prevent="submit">
         <div class="head">
-          <div class="thumb" :style="{ background: tone(restaurantId) }" />
+          <Thumb :src="rest?.thumbnailUrl" :category="rest?.categoryName" :icon="24" class="th" />
           <div><span class="muted">{{ editId ? '후기 수정' : '후기 쓰기' }}</span><b>{{ rest?.name || '...' }}</b></div>
           <span class="mytrust"><Icon name="shield" :size="14" />내 신뢰도 {{ auth.me?.trustScore }} · 가중치 {{ weight }}</span>
         </div>
@@ -115,7 +116,7 @@ onMounted(async () => {
 .wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
 .form { padding: 26px 30px; }
 .head { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-100); }
-.thumb { width: 52px; height: 52px; border-radius: 12px; }
+.th { width: 56px; height: 56px; }
 .head .muted { font-size: 13px; } .head b { display: block; font-size: 19px; font-weight: 900; }
 .mytrust { margin-left: auto; display: flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 700; color: var(--brand); background: var(--brand-50); border-radius: 8px; padding: 6px 10px; }
 .label i { color: var(--brand); font-style: normal; }
