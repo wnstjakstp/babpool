@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.ai.SummaryMapper">
+
+    <select id="findByRestaurant" resultType="map">
+        SELECT restaurant_id AS restaurantId, one_line AS oneLine, pros, cons, menus, keywords,
+               based_review_count AS basedReviewCount, model, generated_at AS generatedAt
+        FROM restaurant_ai_summaries WHERE restaurant_id = #{restaurantId}
+    </select>
+
+    <!-- 신뢰도 가중치 높은 순 30개. 본문은 500자로 자른다 -->
+    <select id="selectTopReviews" resultType="map">
+        SELECT r.review_id AS reviewId, r.rating, LEFT(r.content, 500) AS content, r.visit_date AS visitDate,
+               COALESCE(t.trust_level, 1) AS trustLevel
+        FROM reviews r
+        LEFT JOIN user_trust t ON t.user_id = r.user_id
+        WHERE r.restaurant_id = #{restaurantId} AND r.status = 'VISIBLE'
+        ORDER BY r.applied_weight IS NULL, r.applied_weight DESC, r.created_at DESC
+        LIMIT #{limit}
+    </select>
+
+    <insert id="upsert" parameterType="map">
+        INSERT INTO restaurant_ai_summaries (restaurant_id, one_line, pros, cons, menus, keywords,
+                                             based_review_count, last_review_id, model, generated_at)
+        VALUES (#{restaurantId}, #{oneLine}, #{pros}, #{cons}, #{menus}, #{keywords},
+                #{basedReviewCount}, #{lastReviewId}, #{model}, NOW())
+        ON DUPLICATE KEY UPDATE
+            one_line = VALUES(one_line), pros = VALUES(pros), cons = VALUES(cons), menus = VALUES(menus),
+            keywords = VALUES(keywords), based_review_count = VALUES(based_review_count),
+            last_review_id = VALUES(last_review_id), model = VALUES(model), generated_at = NOW()
+    </insert>
+
+    <!-- 보이는 후기 5개 이상 + (요약 없음 | 요약 뒤 새 후기 5개 이상 | 30일 지남) -->
+    <select id="findDueRestaurantIds" resultType="long">
+        SELECT r.restaurant_id
+        FROM restaurants r
+        LEFT JOIN restaurant_ai_summaries s ON s.restaurant_id = r.restaurant_id
+        WHERE r.status = 'OPEN'
+          AND (SELECT COUNT(*) FROM reviews v WHERE v.restaurant_id = r.restaurant_id AND v.status = 'VISIBLE') >= 5
+          AND ( s.restaurant_id IS NULL
+             OR s.generated_at &lt; NOW() - INTERVAL 30 DAY
+             OR (SELECT COUNT(*) FROM reviews v WHERE v.restaurant_id = r.restaurant_id AND v.status = 'VISIBLE'
+                   AND v.review_id > COALESCE(s.last_review_id, 0)) >= 5 )
+    </select>
+</mapper>

@@ -1,0 +1,49 @@
+package com.ssafy.bappool.restaurant;
+
+import com.ssafy.bappool.common.dto.PageResponse;
+import com.ssafy.bappool.common.exception.ApiException;
+import com.ssafy.bappool.common.exception.ErrorCode;
+import com.ssafy.bappool.restaurant.dto.RestaurantCard;
+import com.ssafy.bappool.restaurant.dto.RestaurantDetail;
+import com.ssafy.bappool.restaurant.dto.RestaurantSearch;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/restaurants")
+@RequiredArgsConstructor
+public class RestaurantController {
+    private final RestaurantService restaurantService;
+
+    /** API-S01  GET /api/restaurants?districtId=&categoryId=&priceLevel=&q=&sort=score&page=0&size=20 */
+    @GetMapping
+    public PageResponse<RestaurantCard> list(@ModelAttribute RestaurantSearch cond,
+                                             @RequestParam(required = false) Integer page,
+                                             @RequestParam(required = false) Integer size) {
+        return restaurantService.search(cond, page, size);
+    }
+
+    /** API-S02 */
+    @GetMapping("/{id}")
+    public RestaurantDetail detail(@PathVariable Long id) {
+        return restaurantService.detail(id);
+    }
+
+    // ===== 5단계 (김민서) : 아래는 자리만 잡아 둔 것. 구현하면 throw 를 지우고 서비스로 연결 =====
+
+    /** API-S04 지도 범위 안 (swLat, swLng, neLat, neLng) 최대 200곳 */
+    @GetMapping("/in-bounds")
+    public List<RestaurantCard> inBounds(@RequestParam double swLat, @RequestParam double swLng,
+                                         @RequestParam double neLat, @RequestParam double neLng) {
+        throw new ApiException(ErrorCode.NOT_IMPLEMENTED);
+    }
+
+    /** API-S05 내 주변 (lat, lng, radius=500|1000|3000, sort=distance|score) */
+    @GetMapping("/nearby")
+    public List<RestaurantCard> nearby(@RequestParam double lat, @RequestParam double lng,
+                                       @RequestParam(defaultValue = "1000") int radius) {
+        throw new ApiException(ErrorCode.NOT_IMPLEMENTED);
+    }
+}

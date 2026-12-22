@@ -1,0 +1,41 @@
+# 공통 설정. 비밀값은 환경변수나 application-local.yml(깃에 올리지 않음)로만 넣는다.
+spring:
+  profiles:
+    default: local
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/bappool?serverTimezone=Asia/Seoul&characterEncoding=UTF-8}
+    username: ${DB_USERNAME:ssafy}
+    password: ${DB_PASSWORD:ssafy}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 30MB
+
+server:
+  port: 8080
+  servlet:
+    session:
+      timeout: 2h
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  type-aliases-package: com.ssafy.bappool
+  configuration:
+    map-underscore-to-camel-case: true   # review_id -> reviewId 자동 매핑
+
+bappool:
+  upload-dir: ${UPLOAD_DIR:./uploads}
+  rating:
+    prior-mean: 3.00     # 베이지안 사전 평균 m
+    prior-weight: 5      # 베이지안 사전 가중 C
+  ai:
+    base-url: ${GMS_BASE_URL:https://gms.ssafy.io/gmsapi/api.openai.com/v1}
+    api-key: ${GMS_KEY:}
+    chat-model: ${LLM_MODEL:gpt-4.1-mini}
+    embedding-model: ${EMBEDDING_MODEL:text-embedding-3-small}
+    timeout-seconds: 20
+
+logging:
+  level:
+    com.ssafy.bappool: debug

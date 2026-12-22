@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.review.ReviewMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="reviewId">
+        INSERT INTO reviews (restaurant_id, user_id, rating, taste, service, mood, value_for_money,
+                             content, visit_date, is_latest, status, helpful_count, created_at, updated_at)
+        VALUES (#{restaurantId}, #{userId}, #{rating}, #{taste}, #{service}, #{mood}, #{valueForMoney},
+                #{content}, #{visitDate}, 1, 'VISIBLE', 0, NOW(), NOW())
+    </insert>
+
+    <!-- 1인 1표: 같은 사람이 같은 가게에 쓴 이전 후기를 점수 대상에서 뺀다 -->
+    <update id="clearLatest">
+        UPDATE reviews SET is_latest = 0
+        WHERE user_id = #{userId} AND restaurant_id = #{restaurantId} AND is_latest = 1
+    </update>
+
+    <!-- 최신 후기를 지웠을 때, 남아 있는 가장 최근 보이는 후기를 다시 최신으로 -->
+    <update id="restoreLatest">
+        UPDATE reviews SET is_latest = 1
+        WHERE review_id = (
+            SELECT review_id FROM (
+                SELECT review_id FROM reviews
+                WHERE user_id = #{userId} AND restaurant_id = #{restaurantId} AND status = 'VISIBLE'
+                ORDER BY created_at DESC LIMIT 1
+            ) x
+        )
+    </update>
+
+    <insert id="insertImages">
+        INSERT INTO review_images (review_id, url, sort_order, created_at) VALUES
+        <foreach collection="urls" item="url" index="i" separator=",">
+            (#{reviewId}, #{url}, #{i}, NOW())
+        </foreach>
+    </insert>
+
+    <delete id="deleteImages">DELETE FROM review_images WHERE review_id = #{reviewId}</delete>
+
+    <select id="findById" resultType="com.ssafy.bappool.review.Review">
+        SELECT * FROM reviews WHERE review_id = #{reviewId}
+    </select>
+
+    <sql id="responseSelect">
+        SELECT rv.review_id, rv.restaurant_id, rs.name AS restaurant_name, rv.user_id,
+               CASE WHEN u.deleted_at IS NULL THEN u.nickname ELSE '탈퇴한 사용자' END AS nickname,
+               COALESCE(t.trust_level, 1) AS trust_level,
+               rv.rating, rv.taste, rv.service, rv.mood, rv.value_for_money, rv.content, rv.visit_date,
+               rv.helpful_count, rv.applied_weight, rv.created_at,
+               (SELECT GROUP_CONCAT(im.url ORDER BY im.sort_order) FROM review_images im
+                 WHERE im.review_id = rv.review_id) AS image_urls_csv
+        FROM reviews rv
+        JOIN restaurants rs ON rs.restaurant_id = rv.restaurant_id
+        JOIN users u        ON u.user_id = rv.user_id
+        LEFT JOIN user_trust t ON t.user_id = rv.user_id
+    </sql>
+
+    <select id="findResponseById" resultType="com.ssafy.bappool.review.dto.ReviewResponse">
+        <include refid="responseSelect"/>
+        WHERE rv.review_id = #{reviewId} AND rv.status = 'VISIBLE'
+    </select>
+
+    <select id="findByRestaurant" resultType="com.ssafy.bappool.review.dto.ReviewResponse">
+        <include refid="responseSelect"/>
+        WHERE rv.restaurant_id = #{restaurantId} AND rv.status = 'VISIBLE'
+        <choose>
+            <when test="sort == 'latest'">ORDER BY rv.created_at DESC</when>
+            <when test="sort == 'rating'">ORDER BY rv.rating DESC, rv.created_at DESC</when>
+            <otherwise>ORDER BY t.trust_score DESC, rv.helpful_count DESC, rv.created_at DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByRestaurant" resultType="long">
+        SELECT COUNT(*) FROM reviews WHERE restaurant_id = #{restaurantId} AND status = 'VISIBLE'
+    </select>
+
+    <select id="findByUser" resultType="com.ssafy.bappool.review.dto.ReviewResponse">
+        <include refid="responseSelect"/>
+        WHERE rv.user_id = #{userId} AND rv.status = 'VISIBLE'
+        ORDER BY rv.created_at DESC
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="countByUser" resultType="long">
+        SELECT COUNT(*) FROM reviews WHERE user_id = #{userId} AND status = 'VISIBLE'
+    </select>
+
+    <update id="update">
+        UPDATE reviews
+        SET rating = #{rating}, taste = #{taste}, service = #{service}, mood = #{mood},
+            value_for_money = #{valueForMoney}, content = #{content}, visit_date = #{visitDate},
+            updated_at = NOW()
+        WHERE review_id = #{reviewId}
+    </update>
+
+    <update id="updateStatus">
+        UPDATE reviews SET status = #{status},
+               is_latest = CASE WHEN #{status} = 'DELETED' THEN 0 ELSE is_latest END,
+               updated_at = NOW()
+        WHERE review_id = #{reviewId}
+    </update>
+
+    <update id="changeHelpfulCount">
+        UPDATE reviews SET helpful_count = GREATEST(helpful_count + #{delta}, 0) WHERE review_id = #{reviewId}
+    </update>
+
+    <insert id="insertHelpful">
+        INSERT INTO review_helpfuls (review_id, user_id, created_at) VALUES (#{reviewId}, #{userId}, NOW())
+    </insert>
+
+    <delete id="deleteHelpful">
+        DELETE FROM review_helpfuls WHERE review_id = #{reviewId} AND user_id = #{userId}
+    </delete>
+
+    <insert id="insertReport">
+        INSERT INTO review_reports (review_id, reporter_id, reason, detail, status, created_at)
+        VALUES (#{reviewId}, #{reporterId}, #{reason}, #{detail}, 'PENDING', NOW())
+    </insert>
+
+    <select id="countReporters" resultType="int">
+        SELECT COUNT(DISTINCT reporter_id) FROM review_reports WHERE review_id = #{reviewId} AND status = 'PENDING'
+    </select>
+</mapper>

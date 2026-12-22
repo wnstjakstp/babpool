@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.restaurant.RestaurantMapper">
+
+    <!-- 목록·상세가 같이 쓰는 SELECT 컬럼 -->
+    <sql id="cardColumns">
+        r.restaurant_id, r.name, d.name AS district_name, c.name AS category_name,
+        r.price_level, r.thumbnail_url, r.lat, r.lng,
+        s.weighted_score, s.simple_avg, COALESCE(s.review_count, 0) AS review_count, COALESCE(s.weight_sum, 0) AS weight_sum
+    </sql>
+
+    <sql id="fromJoin">
+        FROM restaurants r
+        JOIN districts d  ON d.district_id = r.district_id
+        JOIN categories c ON c.category_id = r.category_id
+        LEFT JOIN restaurant_rating_stats s ON s.restaurant_id = r.restaurant_id
+    </sql>
+
+    <!-- 검색 조건: 값이 있을 때만 붙는다. 사용자 입력은 전부 #{} 바인딩 (SQL 인젝션 방지, N03) -->
+    <sql id="where">
+        <where>
+            r.status = 'OPEN'
+            <if test="districtId != null">AND r.district_id = #{districtId}</if>
+            <if test="categoryId != null">AND r.category_id = #{categoryId}</if>
+            <if test="priceLevel != null">AND r.price_level = #{priceLevel}</if>
+            <if test="keywords != null">
+                <foreach collection="keywords" item="kw">
+                    AND (r.name LIKE CONCAT('%', #{kw}, '%')
+                         OR c.name LIKE CONCAT('%', #{kw}, '%')
+                         OR d.name LIKE CONCAT('%', #{kw}, '%'))
+                </foreach>
+            </if>
+        </where>
+    </sql>
+
+    <select id="search" resultType="com.ssafy.bappool.restaurant.dto.RestaurantCard">
+        SELECT <include refid="cardColumns"/>
+        <include refid="fromJoin"/>
+        <include refid="where"/>
+        <!-- 정렬은 ${} 대신 choose 로 허용 목록만 -->
+        <choose>
+            <when test="sort == 'reviews'">ORDER BY review_count DESC, r.restaurant_id</when>
+            <when test="sort == 'latest'">ORDER BY r.created_at DESC, r.restaurant_id DESC</when>
+            <otherwise>ORDER BY s.weighted_score IS NULL, s.weighted_score DESC, review_count DESC</otherwise>
+        </choose>
+        LIMIT #{size} OFFSET #{offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="fromJoin"/> <include refid="where"/>
+    </select>
+
+    <select id="findDetail" resultType="com.ssafy.bappool.restaurant.dto.RestaurantDetail">
+        SELECT <include refid="cardColumns"/>,
+               r.district_id, r.category_id, r.road_address, r.phone, r.opening_hours, r.status,
+               s.taste_avg, s.service_avg, s.mood_avg, s.value_avg, s.rating_hist
+        <include refid="fromJoin"/>
+        WHERE r.restaurant_id = #{restaurantId}
+    </select>
+
+    <select id="existsOpen" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM restaurants WHERE restaurant_id = #{restaurantId} AND status = 'OPEN'
+    </select>
+</mapper>

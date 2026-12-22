@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.rating.RatingMapper">
+
+    <!-- ===== 신뢰도 T 의 원재료 (보이는 후기 기준) ===== -->
+    <select id="selectTrustInput" resultType="com.ssafy.bappool.rating.model.TrustInput">
+        SELECT
+            u.created_at AS joined_at,
+            (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS review_count,
+            (SELECT COALESCE(AVG(CHAR_LENGTH(r.content)), 0) FROM reviews r
+              WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS avg_content_length,
+            (SELECT COALESCE(AVG(EXISTS(SELECT 1 FROM review_images i WHERE i.review_id = r.review_id)), 0)
+               FROM reviews r WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS photo_ratio,
+            (SELECT COALESCE(STDDEV_POP(r.rating), 0) FROM reviews r
+              WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS rating_stddev,
+            (SELECT COALESCE(AVG(r.rating IN (1.0, 5.0)), 0) FROM reviews r
+              WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS extreme_ratio,
+            (SELECT COUNT(DISTINCT r.review_id) FROM reviews r
+               JOIN review_reports rr ON rr.review_id = r.review_id AND rr.status = 'ACCEPTED'
+              WHERE r.user_id = u.user_id AND r.status = 'HIDDEN') AS hidden_review_count,
+            <!-- 받은 도움돼요 1개 = 0.5 ~ 1.0 (누른 사람 신뢰도가 높을수록 1.0 에 가까움) -->
+            (SELECT COALESCE(SUM(0.5 + 0.5 * COALESCE(ct.trust_score, 0) / 100), 0)
+               FROM review_helpfuls h
+               JOIN reviews r ON r.review_id = h.review_id
+               LEFT JOIN user_trust ct ON ct.user_id = h.user_id
+              WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS helpful_weight
+        FROM users u
+        WHERE u.user_id = #{userId}
+    </select>
+
+    <insert id="upsertTrust">
+        INSERT INTO user_trust (user_id, trust_score, trust_level, review_count, helpful_weight, avg_content_length,
+                                photo_ratio, rating_stddev, extreme_ratio, hidden_review_count, calculated_at)
+        VALUES (#{userId}, #{score}, #{level}, #{in.reviewCount}, #{in.helpfulWeight}, #{in.avgContentLength},
+                #{in.photoRatio}, #{in.ratingStddev}, #{in.extremeRatio}, #{in.hiddenReviewCount}, NOW())
+        ON DUPLICATE KEY UPDATE
+            trust_score = VALUES(trust_score), trust_level = VALUES(trust_level), review_count = VALUES(review_count),
+            helpful_weight = VALUES(helpful_weight), avg_content_length = VALUES(avg_content_length),
+            photo_ratio = VALUES(photo_ratio), rating_stddev = VALUES(rating_stddev),
+            extreme_ratio = VALUES(extreme_ratio), hidden_review_count = VALUES(hidden_review_count),
+            calculated_at = NOW()
+    </insert>
+
+    <select id="selectActiveUserIds" resultType="long">
+        SELECT user_id FROM users WHERE deleted_at IS NULL
+    </select>
+
+    <select id="selectTrust" resultType="map">
+        SELECT user_id AS userId, trust_score AS trustScore, trust_level AS trustLevel, review_count AS reviewCount,
+               helpful_weight AS helpfulWeight, avg_content_length AS avgContentLength, photo_ratio AS photoRatio,
+               rating_stddev AS ratingStddev, extreme_ratio AS extremeRatio,
+               hidden_review_count AS hiddenReviewCount, calculated_at AS calculatedAt
+        FROM user_trust WHERE user_id = #{userId}
+    </select>
+
+    <!-- ===== 음식점 점수 R 의 원재료 ===== -->
+    <select id="selectWeightInputs" resultType="com.ssafy.bappool.rating.model.WeightedReview">
+        SELECT r.review_id, r.rating, r.taste, r.service, r.mood, r.value_for_money, r.visit_date,
+               COALESCE(t.trust_score, 0) AS trust_score
+        FROM reviews r
+        JOIN users u ON u.user_id = r.user_id AND u.deleted_at IS NULL
+        LEFT JOIN user_trust t ON t.user_id = r.user_id
+        WHERE r.restaurant_id = #{restaurantId}
+          AND r.status = 'VISIBLE'
+          AND r.is_latest = 1
+    </select>
+
+    <insert id="upsertStats">
+        INSERT INTO restaurant_rating_stats (restaurant_id, weighted_score, simple_avg, review_count, weight_sum,
+                                             taste_avg, service_avg, mood_avg, value_avg, rating_hist, calculated_at)
+        VALUES (#{restaurantId}, #{r.weightedScore}, #{r.simpleAvg}, #{r.reviewCount}, #{r.weightSum},
+                #{r.tasteAvg}, #{r.serviceAvg}, #{r.moodAvg}, #{r.valueAvg}, #{r.ratingHist}, NOW())
+        ON DUPLICATE KEY UPDATE
+            weighted_score = VALUES(weighted_score), simple_avg = VALUES(simple_avg),
+            review_count = VALUES(review_count), weight_sum = VALUES(weight_sum),
+            taste_avg = VALUES(taste_avg), service_avg = VALUES(service_avg), mood_avg = VALUES(mood_avg),
+            value_avg = VALUES(value_avg), rating_hist = VALUES(rating_hist), calculated_at = NOW()
+    </insert>
+
+    <update id="clearAppliedWeights">
+        UPDATE reviews SET applied_weight = NULL WHERE restaurant_id = #{restaurantId}
+    </update>
+
+    <update id="updateAppliedWeight">
+        UPDATE reviews SET applied_weight = #{w} WHERE review_id = #{reviewId}
+    </update>
+
+    <select id="selectRestaurantIds" resultType="long">
+        SELECT restaurant_id FROM restaurants
+    </select>
+
+    <!-- ===== 평점 근거 "왜 이 점수?" (S03) ===== -->
+    <select id="selectStats" resultType="map">
+        SELECT restaurant_id AS restaurantId, weighted_score AS weightedScore, simple_avg AS simpleAvg,
+               review_count AS reviewCount, weight_sum AS weightSum, rating_hist AS ratingHist
+        FROM restaurant_rating_stats WHERE restaurant_id = #{restaurantId}
+    </select>
+
+    <select id="selectByLevel" resultType="map">
+        SELECT COALESCE(t.trust_level, 1) AS trustLevel, COUNT(*) AS reviewCount,
+               ROUND(SUM(r.applied_weight), 2) AS weightSum, ROUND(AVG(r.rating), 2) AS avgRating
+        FROM reviews r
+        LEFT JOIN user_trust t ON t.user_id = r.user_id
+        WHERE r.restaurant_id = #{restaurantId} AND r.applied_weight IS NOT NULL
+        GROUP BY COALESCE(t.trust_level, 1)
+        ORDER BY trustLevel DESC
+    </select>
+
+    <select id="selectTopWeighted" resultType="map">
+        SELECT r.review_id AS reviewId, u.nickname, COALESCE(t.trust_level, 1) AS trustLevel, r.rating,
+               r.applied_weight AS appliedWeight, LEFT(r.content, 60) AS excerpt
+        FROM reviews r
+        JOIN users u ON u.user_id = r.user_id
+        LEFT JOIN user_trust t ON t.user_id = r.user_id
+        WHERE r.restaurant_id = #{restaurantId} AND r.applied_weight IS NOT NULL
+        ORDER BY r.applied_weight DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

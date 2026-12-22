@@ -1,0 +1,16 @@
+# 공통
+.DS_Store
+*.log
+*.zip
+.idea/
+.vscode/
+
+# 백엔드 (Spring)
+bappool-backend/target/
+bappool-backend/uploads/
+bappool-backend/src/main/resources/application-local.yml
+
+# 프론트 (Vue)
+bappool-front/node_modules/
+bappool-front/dist/
+bappool-front/.env.local

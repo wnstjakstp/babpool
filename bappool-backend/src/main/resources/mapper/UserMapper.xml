@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bappool.user.UserMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="userId">
+        INSERT INTO users (email, password_hash, nickname, role, created_at, updated_at)
+        VALUES (#{email}, #{passwordHash}, #{nickname}, 'USER', NOW(), NOW())
+    </insert>
+
+    <!-- 가입 즉시 신뢰도 행을 만들어 둔다 (Lv1, 0점) -->
+    <insert id="insertInitialTrust">
+        INSERT INTO user_trust (user_id, trust_score, trust_level, calculated_at)
+        VALUES (#{userId}, 0, 1, NOW())
+    </insert>
+
+    <select id="findByEmail" resultType="com.ssafy.bappool.user.User">
+        SELECT * FROM users WHERE email = #{email} AND deleted_at IS NULL
+    </select>
+
+    <select id="findById" resultType="com.ssafy.bappool.user.User">
+        SELECT * FROM users WHERE user_id = #{userId} AND deleted_at IS NULL
+    </select>
+
+    <select id="existsByEmail" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM users WHERE email = #{email}
+    </select>
+
+    <select id="existsByNickname" resultType="boolean">
+        SELECT COUNT(*) > 0 FROM users WHERE nickname = #{nickname}
+    </select>
+
+    <update id="update">
+        UPDATE users
+        <set>
+            <if test="nickname != null">nickname = #{nickname},</if>
+            <if test="profileImageUrl != null">profile_image_url = #{profileImageUrl},</if>
+            updated_at = NOW()
+        </set>
+        WHERE user_id = #{userId}
+    </update>
+
+    <update id="softDelete">
+        UPDATE users SET deleted_at = NOW(), updated_at = NOW() WHERE user_id = #{userId}
+    </update>
+
+    <select id="findProfile" resultType="com.ssafy.bappool.user.dto.MeResponse">
+        SELECT u.user_id, u.email, u.nickname, u.role, u.profile_image_url,
+               t.trust_score, t.trust_level,
+               (SELECT COUNT(*) FROM reviews r WHERE r.user_id = u.user_id AND r.status = 'VISIBLE') AS review_count
+        FROM users u
+        LEFT JOIN user_trust t ON t.user_id = u.user_id
+        WHERE u.user_id = #{userId} AND u.deleted_at IS NULL
+    </select>
+</mapper>
