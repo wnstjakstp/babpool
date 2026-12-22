@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import { authApi } from '@/api'
+import { authApi, userApi } from '@/api'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({ me: null, checked: false }),
@@ -17,6 +17,11 @@ export const useAuthStore = defineStore('auth', {
     },
     async logout() {
       try { await authApi.logout() } finally { this.me = null }
+    },
+    // 탈퇴하면 서버가 세션도 끊는다. 실패하면 로그인 상태를 그대로 둔다
+    async withdraw() {
+      await userApi.withdraw()
+      this.me = null
     },
   },
 })
