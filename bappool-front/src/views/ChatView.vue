@@ -22,13 +22,20 @@ async function send(text = input.value) {
   try {
     const res = await aiApi.chat({ sessionId: sessionId.value, message: text })
     sessionId.value = res.sessionId
-    msgs.value.push({ role: 'ai', text: res.answer, recs: res.recommendations || [] })
+    msgs.value.push({ role: 'ai', text: res.answer, recs: res.recommendations || [], cond: res.conditions })
     const first = res.recommendations?.[0]
     if (first) mapRef.value?.panTo(first.lat, first.lng, 5)
   } catch (e) {
     msgs.value.push({ role: 'ai', text: e.code === 'NOT_IMPLEMENTED' ? '챗봇 API(AI02)가 아직 준비 중이에요.' : e.message || '잠시 후 다시 시도해 주세요.', recs: [] })
   } finally { sending.value = false; scroll() }
 }
+// AI가 질문에서 뽑은 조건 → "강남구 · 일식 · ₩₩ 이하" (빈 값은 빼고 이어 붙인다)
+function condText(c) {
+  if (!c) return ''
+  const price = c.maxPrice ? '₩'.repeat(c.maxPrice) + ' 이하' : ''
+  return [c.district, c.category, price].filter(Boolean).join(' · ')
+}
+
 function scroll() { nextTick(() => box.value && (box.value.scrollTop = box.value.scrollHeight)) }
 </script>
 
@@ -40,6 +47,7 @@ function scroll() { nextTick(() => box.value && (box.value.scrollTop = box.value
         <div v-for="(m, i) in msgs" :key="i" class="msg" :class="m.role">
           <span v-if="m.role === 'ai'" class="ai-ic"><Icon name="spark" :size="16" /></span>
           <div class="bubble-wrap">
+            <div v-if="condText(m.cond)" class="cond"><Icon name="filter" :size="13" />찾은 조건 · {{ condText(m.cond) }}</div> <!-- 깔떄기 아이콘 -->
             <div class="bubble">{{ m.text }}</div>
             <div v-if="m.recs?.length" class="recs">
               <RouterLink v-for="(r, j) in m.recs" :key="r.restaurantId" :to="`/restaurants/${r.restaurantId}`" class="rec">
@@ -78,6 +86,7 @@ header b { font-size: 17px; } header p { font-size: 12px; color: var(--gray-600)
 .msg.me { justify-content: flex-end; }
 .ai-ic { width: 32px; height: 32px; border-radius: 10px; background: var(--brand-50); color: var(--brand); display: flex; align-items: center; justify-content: center; flex: none; }
 .bubble { max-width: 470px; padding: 12px 16px; font-size: 15px; line-height: 1.6; border-radius: 18px 18px 18px 4px; background: var(--gray-100); white-space: pre-wrap; }
+.cond { display: inline-flex; align-items: center; gap: 5px; margin-bottom: 6px; padding: 4px 10px; border-radius: 999px; background: var(--brand-50); color: var(--brand); font-size: 12px; font-weight: 700; }
 .me .bubble { background: var(--brand); color: #fff; border-radius: 18px 18px 4px 18px; }
 .recs { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; width: 470px; }
 .rec { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--gray-200); transition: box-shadow .15s; }

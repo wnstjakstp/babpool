@@ -48,8 +48,10 @@ onMounted(load)
 const needLogin = () => { if (!auth.me) { router.push({ name: 'login', query: { redirect: route.fullPath } }); return true } return false }
 async function toggleFav() {
   if (needLogin()) return
-  r.value.favorite ? await restaurantApi.unfavorite(id.value) : await restaurantApi.favorite(id.value)
-  r.value.favorite = !r.value.favorite; toast.show(r.value.favorite ? '찜했어요' : '찜을 취소했어요')
+  try {
+    r.value.favorite ? await restaurantApi.unfavorite(id.value) : await restaurantApi.favorite(id.value)
+    r.value.favorite = !r.value.favorite; toast.show(r.value.favorite ? '찜했어요' : '찜을 취소했어요')
+  } catch (e) { toast.show(e.message, 'error') }
 }
 async function helpful(v) {
   if (needLogin()) return
