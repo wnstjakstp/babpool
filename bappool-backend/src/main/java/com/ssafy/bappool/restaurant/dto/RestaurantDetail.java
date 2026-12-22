@@ -19,5 +19,4 @@ public class RestaurantDetail extends RestaurantCard {
     private BigDecimal moodAvg;
     private BigDecimal valueAvg;
     private String ratingHist;      // {"1":0,"2":1,"3":3,"4":8,"5":15}
-    private Boolean favorited;      // 로그인 사용자가 찜했는지 (TODO 민서: S06~S08)
 }
