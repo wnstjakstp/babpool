@@ -82,12 +82,18 @@ async function toggleFav() {
     r.value.favorite = !r.value.favorite; toast.show(r.value.favorite ? '찜했어요' : '찜을 취소했어요')
   } catch (e) { toast.show(e.message, 'error') }
 }
+const helping = new Set() // 응답이 오기 전에 또 눌러서 숫자가 두 번 바뀌는 것을 막는다
 async function helpful(v) {
-  if (needLogin()) return
+  if (needLogin() || helping.has(v.reviewId)) return
+  const on = !v.helpedByMe // 필드가 없으면 false로 본다
+  helping.add(v.reviewId)
   try {
-    v.helpedByMe ? await reviewApi.unhelpful(v.reviewId) : await reviewApi.helpful(v.reviewId)
-    v.helpedByMe = !v.helpedByMe; v.helpfulCount += v.helpedByMe ? 1 : -1
-  } catch (e) { toast.show(e.message, 'error') }
+    on ? await reviewApi.helpful(v.reviewId) : await reviewApi.unhelpful(v.reviewId)
+    v.helpedByMe = on; v.helpfulCount = Math.max(0, (v.helpfulCount || 0) + (on ? 1 : -1))
+  } catch (e) {
+    if (e.code === 'ALREADY_HELPFUL') v.helpedByMe = true // 이미 눌러 둔 후기: 숫자는 그대로 두고 표시만 맞춘다
+    toast.show(e.message, 'error')
+  } finally { helping.delete(v.reviewId) }
 }
 function report(v) { if (!needLogin()) reporting.value = v }
 async function sendReport(body) {
