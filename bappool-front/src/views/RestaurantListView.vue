@@ -1,6 +1,6 @@
 <script setup>
 // 04 음식점 목록 — S01 (구·카테고리·가격·명예만·검색·정렬·페이지)
-import { ref, reactive, onMounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import RestaurantCard from '@/components/RestaurantCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
@@ -12,18 +12,34 @@ import { useToast } from '@/stores/toast'
 const route = useRoute(); const router = useRouter()
 const auth = useAuthStore(); const toast = useToast()
 const districts = ref([]); const categories = ref([])
+// districtId가 null이면 서울 전체
 const q = reactive({ districtId: Number(route.query.districtId) || 1, categoryId: null, priceLevel: null, badge: null, q: '', sort: 'score', page: 0, size: 12 })
 const data = ref(null); const loading = ref(false)
 const keyword = ref('')
 
+let seq = 0 // 조건을 빨리 바꿔도 마지막 요청의 결과만 보여준다
 async function load() {
+  const my = ++seq
   loading.value = true
-  try { data.value = await restaurantApi.list({ ...q, q: q.q || undefined, categoryId: q.categoryId || undefined, priceLevel: q.priceLevel || undefined, badge: q.badge || undefined }) }
-  catch (e) { toast.show(e.message, 'error') } finally { loading.value = false }
+  try {
+    const res = await restaurantApi.list({ ...q, districtId: q.districtId || undefined, q: q.q || undefined, categoryId: q.categoryId || undefined, priceLevel: q.priceLevel || undefined, badge: q.badge || undefined })
+    if (my === seq) data.value = res
+  } catch (e) { if (my === seq) toast.show(e.message, 'error') } finally { if (my === seq) loading.value = false }
 }
-watch(() => [q.districtId, q.categoryId, q.priceLevel, q.badge, q.sort], () => { q.page = 0; load() })
+watch(() => [q.districtId, q.categoryId, q.priceLevel, q.badge, q.sort], reload)
 watch(() => q.page, load)
-let t; watch(keyword, (v) => { clearTimeout(t); t = setTimeout(() => { q.q = v.trim(); q.page = 0; load() }, 300) })
+// 첫 페이지로 돌아가서 다시 찾는다. 페이지가 바뀌면 위 watch가 부르므로 직접 부르지 않는다
+function reload() { if (q.page) q.page = 0; else load() }
+function go(p) { q.page = p; window.scrollTo({ top: 0 }) }
+// 페이지가 많으면 지금 페이지 근처 5개와 처음·끝만 보여준다 (0은 … 자리)
+const pages = computed(() => {
+  const n = data.value?.totalPages || 0, cur = q.page + 1
+  if (n <= 7) return Array.from({ length: n }, (_, i) => i + 1)
+  const from = Math.max(2, Math.min(cur - 2, n - 5)), to = Math.min(n - 1, Math.max(cur + 2, 6))
+  const mid = Array.from({ length: to - from + 1 }, (_, i) => from + i)
+  return [1, ...(from > 2 ? [0] : []), ...mid, ...(to < n - 1 ? [0] : []), n]
+})
+let t; watch(keyword, (v) => { clearTimeout(t); t = setTimeout(() => { q.q = v.trim(); reload() }, 300) })
 
 async function fav(r) {
   if (!auth.me) return router.push({ name: 'login', query: { redirect: route.fullPath } })
@@ -32,7 +48,7 @@ async function fav(r) {
     r.favorite = !r.favorite; toast.show(r.favorite ? '찜했어요' : '찜을 취소했어요')
   } catch (e) { toast.show(e.message, 'error') }
 }
-const dName = () => districts.value.find((d) => d.districtId === q.districtId)?.name || ''
+const dName = () => !q.districtId ? '서울 전체' : districts.value.find((d) => d.districtId === q.districtId)?.name || ''
 onMounted(async () => { [districts.value, categories.value] = await Promise.all([metaApi.districts(), metaApi.categories()]); load() })
 </script>
 
@@ -45,7 +61,7 @@ onMounted(async () => { [districts.value, categories.value] = await Promise.all(
       </div>
 
       <div class="filters">
-        <select v-model.number="q.districtId" class="select dark"><option v-for="d in districts" :key="d.districtId" :value="d.districtId">{{ d.name }}</option></select>
+        <select v-model="q.districtId" class="select dark" aria-label="지역"><option :value="null">서울 전체</option><option v-for="d in districts" :key="d.districtId" :value="d.districtId">{{ d.name }}</option></select>
         <select v-model="q.categoryId" class="select"><option :value="null">카테고리 전체</option><option v-for="c in categories" :key="c.categoryId" :value="c.categoryId">{{ c.name }}</option></select>
         <select v-model="q.priceLevel" class="select"><option :value="null">가격대 전체</option><option :value="1">₩ 1만원 이하</option><option :value="2">₩₩ 1~2만원</option><option :value="3">₩₩₩ 2~4만원</option><option :value="4">₩₩₩₩ 4만원 이상</option></select>
         <button class="chip" :class="{ on: q.badge === 'HONOR' }" @click="q.badge = q.badge === 'HONOR' ? null : 'HONOR'">POOL 명예만</button>
@@ -59,11 +75,14 @@ onMounted(async () => { [districts.value, categories.value] = await Promise.all(
         <RestaurantCard v-for="r in data.content" :key="r.restaurantId" :r="r" @fav="fav" />
       </div>
 
-      <div v-if="data && data.totalPages > 1" class="pager">
-        <button :disabled="q.page === 0" @click="q.page--"><Icon name="chevLeft" :size="18" /></button>
-        <button v-for="p in data.totalPages" :key="p" :class="{ on: q.page === p - 1 }" @click="q.page = p - 1">{{ p }}</button>
-        <button :disabled="q.page >= data.totalPages - 1" @click="q.page++"><Icon name="chev" :size="18" /></button>
-      </div>
+      <nav v-if="data && data.totalPages > 1" class="pager" aria-label="페이지">
+        <button :disabled="q.page === 0" aria-label="이전 페이지" @click="go(q.page - 1)"><Icon name="chevLeft" :size="18" /></button>
+        <template v-for="(p, i) in pages" :key="i">
+          <button v-if="p" :class="{ on: q.page === p - 1 }" :aria-label="`${p}페이지`" :aria-current="q.page === p - 1 ? 'page' : undefined" @click="go(p - 1)">{{ p }}</button>
+          <span v-else class="gap">…</span>
+        </template>
+        <button :disabled="q.page >= data.totalPages - 1" aria-label="다음 페이지" @click="go(q.page + 1)"><Icon name="chev" :size="18" /></button>
+      </nav>
     </div>
   </div>
 </template>
@@ -84,6 +103,7 @@ h1 span { color: var(--brand); }
 @media (max-width: 800px) { .grid { grid-template-columns: repeat(2, 1fr); } }
 .pager { display: flex; justify-content: center; gap: 6px; margin-top: 32px; }
 .pager button { min-width: 38px; height: 38px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; color: var(--gray-600); background: #fff; }
+.pager .gap { min-width: 24px; text-align: center; line-height: 38px; color: var(--gray-600); }
 .pager button.on { background: var(--ink); color: #fff; }
 .pager button:disabled { opacity: .35; }
 </style>
