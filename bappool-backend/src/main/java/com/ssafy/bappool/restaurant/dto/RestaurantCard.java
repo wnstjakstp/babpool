@@ -19,6 +19,7 @@ public class RestaurantCard {
     private BigDecimal simpleAvg;
     private Integer reviewCount;
     private BigDecimal weightSum;
+    private Boolean favorite;
 
     public RatingBadge getBadge() { return RatingBadge.of(weightedScore); }
     public boolean isCollecting() { return RatingBadge.collecting(weightSum); }
