@@ -8,7 +8,9 @@ export const BADGE = {
 }
 export const gradeOf = (r) => (r?.collecting ? 'COLLECTING' : r?.badge || 'COLLECTING')
 export const scoreText = (r) => (r?.collecting || r?.weightedScore == null ? '수집 중' : Number(r.weightedScore).toFixed(2))
-export const price = (n) => '₩'.repeat(n || 1)
+// ₩ 기호를 반복하면 취소선처럼 보여서 글자로 쓴다
+export const PRICE = { 1: '1만원 이하', 2: '1~2만원', 3: '2~4만원', 4: '4만원 이상' }
+export const price = (n) => PRICE[n] || '가격 정보 없음'
 export const LEVEL = { 1: '새싹', 2: '밥알', 3: '한 공기', 4: '미식가', 5: '밥풀 마스터' }
 export const parseJsonList = (v) => {
   if (Array.isArray(v)) return v
