@@ -30,6 +30,7 @@ bappool/
 │   ├─ src/main.js, App.vue
 │   ├─ src/router/index.js     화면 주소, 로그인 가드(meta.auth / meta.guest)
 │   ├─ src/stores/auth.js      로그인 사용자(Pinia). 앱 시작 때 GET /api/auth/me
+│   ├─ src/stores/chat.js      챗봇 대화 보관(Pinia + sessionStorage). 상세에 갔다 와도 대화 유지
 │   ├─ src/api/http.js         axios(baseURL '/api', withCredentials), USE_MOCK 분기, 오류 정규화
 │   ├─ src/api/index.js        모든 API 함수 (authApi, userApi, metaApi, restaurantApi, reviewApi, uploadApi, aiApi)
 │   ├─ src/api/mock/           백엔드 없이 동작하는 가짜 서버 (db.js, server.js)
@@ -90,6 +91,7 @@ cd bappool-ai && source .venv/bin/activate && uvicorn app.main:app --reload --po
 - [ ] **프론트 디자인 다듬기** ← 지금 Claude Code 작업
 - [x] S06~S08 찜 구현
 - [x] S04 지도 범위, 목록·지도 찜 여부 표시 구현
-- [ ] `VITE_USE_MOCK=false`로 전체 화면 실서버 연결 확인
+- [x] `VITE_USE_MOCK=false`로 전체 화면 실서버 연결 확인 (12/23, 프론트 수정 반영)
+- [ ] 백엔드 수정 확인: 업로드 사진 404, 후기 `helpedByMe`, 목록 `badge` 필터, 챗봇 `conditions`
 - [ ] GMS 키 → AI 요약 일괄 생성 → 챗봇 확인
 - [ ] 발표 리허설 (시연 순서: 홈 지도 → 상세(점수 근거·AI 요약) → 후기 작성(점수 변화) → 챗봇 → 마이페이지)
