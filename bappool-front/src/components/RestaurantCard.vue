@@ -9,7 +9,7 @@ defineEmits(['fav'])
 <template>
   <article class="card rc">
     <RouterLink :to="`/restaurants/${r.restaurantId}`" class="link">
-      <Thumb :src="r.thumbnailUrl" :category-id="r.categoryId" :icon="44" class="img" />
+      <Thumb :src="r.thumbnailUrl" :category="r.categoryName" :icon="44" class="img" />
       <div class="body">
         <h2 class="name">{{ r.name }}</h2>
         <p class="meta">{{ r.districtName }} · {{ r.categoryName }} · {{ price(r.priceLevel) }}</p>

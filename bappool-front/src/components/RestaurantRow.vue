@@ -6,7 +6,7 @@ defineProps({ r: { type: Object, required: true }, active: Boolean })
 </script>
 <template>
   <button type="button" class="row" :class="{ active }" :aria-current="active || undefined">
-    <Thumb :src="r.thumbnailUrl" :category-id="r.categoryId" class="th" />
+    <Thumb :src="r.thumbnailUrl" :category="r.categoryName" class="th" />
     <span class="body">
       <b class="name">{{ r.name }}</b>
       <span class="meta">{{ r.districtName }} · {{ r.categoryName }} · {{ price(r.priceLevel) }}<template v-if="r.distanceM != null"> · {{ r.distanceM }}m</template></span>

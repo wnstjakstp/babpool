@@ -10,7 +10,7 @@ defineEmits(['close'])
   <section class="pv" :aria-label="`${r.name} 미리보기`">
     <button type="button" class="icon-btn x" aria-label="미리보기 닫기" @click="$emit('close')"><Icon name="x" :size="18" /></button>
     <div class="top">
-      <Thumb :src="r.thumbnailUrl" :category-id="r.categoryId" class="th" />
+      <Thumb :src="r.thumbnailUrl" :category="r.categoryName" class="th" />
       <div class="info">
         <h2 class="name">{{ r.name }}</h2>
         <p class="meta">{{ r.districtName }} · {{ r.categoryName }} · {{ price(r.priceLevel) }}</p>
