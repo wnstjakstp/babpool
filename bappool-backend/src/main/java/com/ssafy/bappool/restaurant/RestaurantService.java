@@ -51,4 +51,9 @@ public class RestaurantService {
     public void removeFavorite(Long userId, Long restaurantId) { // 검사 없이 바로 실행함 -> 같은 요청 여러 번 보내도 결과 같음 : 멱등성
         restaurantMapper.deleteFavorite(userId, restaurantId);
     }
+
+    /** API-S08 내 찜 목록 */
+    public List<RestaurantCard> favorites(Long userId) {
+        return restaurantMapper.findFavorites(userId);
+    }
 }

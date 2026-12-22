@@ -18,4 +18,5 @@ public interface RestaurantMapper {
     // ===== 찜 (김민서) =====
     int insertFavorite(@Param("userId") Long userId, @Param("restaurantId") Long restaurantId);   // S06
     int deleteFavorite(@Param("userId") Long userId, @Param("restaurantId") Long restaurantId);   // S07
+    List<RestaurantCard> findFavorites(@Param("userId") Long userId);   // S08
 }
