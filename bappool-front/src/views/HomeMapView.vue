@@ -1,6 +1,6 @@
 <script setup>
 // 01 홈(지도) · 02 마커 선택 · 03 지역 선택 · 결과 없음 · 위치 권한 거부
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, nextTick, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import KakaoMap from '@/components/KakaoMap.vue'
 import RestaurantRow from '@/components/RestaurantRow.vue'
@@ -8,6 +8,7 @@ import RegionPicker from '@/components/RegionPicker.vue'
 import PreviewCard from '@/components/PreviewCard.vue'
 import ScoreBadge from '@/components/ScoreBadge.vue'
 import EmptyState from '@/components/EmptyState.vue'
+import SelectBox from '@/components/SelectBox.vue'
 import Icon from '@/components/Icon.vue'
 import { metaApi, restaurantApi } from '@/api'
 import { useToast } from '@/stores/toast'
@@ -15,6 +16,7 @@ import { useToast } from '@/stores/toast'
 const router = useRouter()
 const toast = useToast()
 const mapRef = ref(null)
+const HOME_LEVEL = 5                      // 카카오 확대 수준: 동네 단위로 역과 큰 길이 보이는 정도 (작을수록 확대)
 
 const districts = ref([])
 const categories = ref([])
@@ -30,42 +32,52 @@ const bounds = ref(null)
 const dirty = ref(false)                  // 지도를 움직였는데 아직 다시 찾지 않음
 const selectedId = ref(null)
 const summary = ref('')
+const error = ref('')
+const nearMe = ref(false)                 // 내 위치 기준으로 보는 중
+const listEl = ref(null)
 
 const district = computed(() => districts.value.find((d) => d.districtId === districtId.value))
 const filtered = computed(() => {
   let list = items.value
   if (keyword.value.trim()) list = list.filter((r) => (r.name + r.categoryName).includes(keyword.value.trim()))
-  const s = { score: (a, b) => (b.weightedScore ?? 0) - (a.weightedScore ?? 0), reviews: (a, b) => b.reviewCount - a.reviewCount }
+  const rank = (r) => (r.collecting ? -1 : r.weightedScore ?? -1) // 평가 수집 중인 가게는 점수순에서 맨 뒤
+  const s = { score: (a, b) => rank(b) - rank(a), reviews: (a, b) => b.reviewCount - a.reviewCount }
   return [...list].sort(s[sort.value])
 })
 const selected = computed(() => items.value.find((r) => r.restaurantId === selectedId.value))
 
 async function search() {
   if (!bounds.value) return
-  loading.value = true; dirty.value = false
+  loading.value = true; dirty.value = false; error.value = ''; waiting = false
   try {
     const { swLat, swLng, neLat, neLng } = bounds.value
     items.value = await restaurantApi.inBounds({ swLat, swLng, neLat, neLng, categoryId: categoryId.value || undefined })
   } catch (e) {
-    toast.show(e.message || '가게를 불러오지 못했어요', 'error')
+    items.value = []; error.value = e.message || '잠시 후 다시 시도해 주세요'
   } finally { loading.value = false }
 }
-let first = true
+let first = true, waiting = false
 function onBounds(b) {
   bounds.value = b
-  if (first) { first = false; search() } else dirty.value = true
+  if (first || waiting) { first = false; search() }
+  else if (b.byUser) dirty.value = true // 직접 지도를 옮겼을 때만 "다시 찾기"를 보여준다
+}
+// 지도를 옮기고, 옮긴 범위가 도착하면(onBounds) 다시 찾는다
+function moveAndSearch(lat, lng, level) {
+  waiting = true; selectedId.value = null
+  mapRef.value?.panTo(lat, lng, level)
+  setTimeout(() => { if (waiting) search() }, 1200) // 이미 그 자리라 범위 이벤트가 안 올 때
 }
 function pickDistrict(id) {
-  districtId.value = id; showRegion.value = false
-  const d = district.value
-  if (d) { mapRef.value?.panTo(d.centerLat, d.centerLng, 5); setTimeout(search, 450) }
+  districtId.value = id; showRegion.value = false; nearMe.value = false
+  if (district.value) moveAndSearch(district.value.centerLat, district.value.centerLng, HOME_LEVEL)
 }
 function locate() {
   showRegion.value = false
   if (!navigator.geolocation) return toast.show('이 브라우저는 위치를 지원하지 않아요', 'error')
   navigator.geolocation.getCurrentPosition(
-    (p) => { mapRef.value?.panTo(p.coords.latitude, p.coords.longitude, 4); setTimeout(search, 450) },
-    () => toast.show('위치 권한이 꺼져 있어서 강남역 기준으로 보여드려요', 'error'),
+    (p) => { nearMe.value = true; moveAndSearch(p.coords.latitude, p.coords.longitude, 4) },
+    () => toast.show('현재 위치를 알 수 없어요. 브라우저의 위치 권한을 확인해 주세요', 'error'),
     { timeout: 6000 },
   )
 }
@@ -73,69 +85,80 @@ async function select(id) {
   selectedId.value = id; summary.value = ''
   const r = items.value.find((x) => x.restaurantId === id)
   if (r) mapRef.value?.panTo(r.lat, r.lng)
-  try { summary.value = (await restaurantApi.summary(id)).oneLine } catch { /* 요약 없는 가게 */ }
+  nextTick(() => listEl.value?.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' })) // 핀을 눌러도 목록에서 보이게
+  try {
+    const s = await restaurantApi.summary(id)
+    if (selectedId.value === id) summary.value = s.oneLine // 그 사이 다른 가게를 골랐으면 무시
+  } catch { /* 요약 없는 가게 */ }
 }
-function resetFilter() { categoryId.value = null; keyword.value = ''; search() }
+function resetFilter() { keyword.value = ''; if (categoryId.value) categoryId.value = null; else search() } // 카테고리가 바뀌면 watch가 다시 찾는다
 
 watch(categoryId, search)
 onMounted(async () => {
-  ;[districts.value, categories.value] = await Promise.all([metaApi.districts(), metaApi.categories()])
+  try { [districts.value, categories.value] = await Promise.all([metaApi.districts(), metaApi.categories()]) }
+  catch (e) { toast.show(e.message || '지역 정보를 불러오지 못했어요', 'error') }
 })
 </script>
 
 <template>
   <div class="home">
-    <KakaoMap ref="mapRef" class="map" :restaurants="filtered" :selected-id="selectedId" @bounds="onBounds" @select="select" />
+    <h1 class="sr">지도에서 맛집 찾기</h1>
+    <KakaoMap ref="mapRef" class="map" :level="HOME_LEVEL" :restaurants="filtered" :selected-id="selectedId" @bounds="onBounds" @select="select" />
 
-    <!-- 왼쪽 목록 시트 -->
+    <!-- 왼쪽 목록 패널 -->
     <aside class="sheet">
       <div class="sheet-top">
         <div class="search-row">
-          <button class="region" :class="{ on: showRegion }" @click="showRegion = !showRegion">
-            <Icon name="pin" :size="17" />{{ district?.name || '지역' }}<Icon name="down" :size="15" />
+          <button type="button" class="region" :class="{ on: showRegion }" :aria-expanded="showRegion" @click="showRegion = !showRegion">
+            {{ nearMe ? '내 주변' : district?.name || '지역' }}<Icon name="down" :size="16" />
           </button>
           <label class="search">
             <Icon name="search" :size="18" />
-            <input v-model="keyword" placeholder="가게, 음식으로 검색" />
-            <button v-if="keyword" class="clear" @click="keyword = ''"><Icon name="x" :size="16" /></button>
+            <input v-model="keyword" placeholder="가게, 음식 검색" aria-label="가게, 음식 검색" />
+            <button v-if="keyword" type="button" class="icon-btn clear" aria-label="검색어 지우기" @click="keyword = ''"><Icon name="x" :size="16" /></button>
           </label>
         </div>
-        <div class="chips">
-          <button class="chip" :class="{ on: !categoryId }" @click="categoryId = null">전체</button>
-          <button v-for="c in categories" :key="c.categoryId" class="chip" :class="{ on: categoryId === c.categoryId }" @click="categoryId = c.categoryId">{{ c.name }}</button>
-        </div>
-        <div class="list-head">
-          <div><h2>이 지역 맛집 {{ filtered.length }}곳</h2><p>{{ district?.name }} · 밥풀 점수 높은 순</p></div>
-          <select v-model="sort" class="sort"><option value="score">점수순</option><option value="reviews">후기 많은 순</option></select>
+        <div class="chips" role="group" aria-label="카테고리">
+          <button type="button" class="chip" :class="{ on: !categoryId }" :aria-pressed="!categoryId" @click="categoryId = null">전체</button>
+          <button v-for="c in categories" :key="c.categoryId" type="button" class="chip" :class="{ on: categoryId === c.categoryId }" :aria-pressed="categoryId === c.categoryId" @click="categoryId = c.categoryId">{{ c.name }}</button>
         </div>
       </div>
+      <div class="list-head">
+        <h2>이 지역 맛집 <span class="num">{{ filtered.length }}</span>곳</h2>
+        <SelectBox v-model="sort" label="정렬" plain><option value="score">점수 높은 순</option><option value="reviews">후기 많은 순</option></SelectBox>
+      </div>
 
-      <div class="list">
-        <template v-if="loading && !items.length"><div v-for="i in 5" :key="i" class="skeleton" style="height:84px;margin:8px 12px" /></template>
-        <EmptyState v-else-if="!filtered.length" title="이 지역엔 조건에 맞는 가게가 없어요" desc="지도를 옮기거나 넓혀서 다시 찾아보세요. 필터를 줄이면 더 많은 가게가 보여요.">
-          <button class="btn btn-gray btn-sm" @click="resetFilter">필터 초기화</button>
-          <button class="btn btn-line btn-sm" @click="router.push('/chat')">AI에게 물어보기</button>
+      <div ref="listEl" class="list" :aria-busy="loading">
+        <template v-if="loading && !items.length">
+          <div v-for="i in 6" :key="i" class="sk"><div class="skeleton sq" /><div class="ln"><div class="skeleton" style="width:60%" /><div class="skeleton" style="width:85%" /><div class="skeleton" style="width:45%" /></div></div>
+        </template>
+        <EmptyState v-else-if="error" icon="alert" title="가게를 불러오지 못했어요" :desc="error"><button type="button" class="btn btn-gray btn-sm" @click="search">다시 시도</button></EmptyState>
+        <EmptyState v-else-if="!filtered.length" title="조건에 맞는 가게가 없어요" desc="지도를 옮기거나 필터를 줄여 보세요.">
+          <button type="button" class="btn btn-gray btn-sm" @click="resetFilter">필터 초기화</button>
+          <button type="button" class="btn btn-line btn-sm" @click="router.push('/chat')">AI에게 물어보기</button>
         </EmptyState>
         <RestaurantRow v-for="r in filtered" v-else :key="r.restaurantId" :r="r" :active="r.restaurantId === selectedId" @click="select(r.restaurantId)" />
       </div>
       <div class="sheet-foot">
-        <RouterLink :to="{ name: 'list', query: { districtId } }" class="btn btn-gray btn-block">음식점 목록에서 전체 보기</RouterLink>
+        <RouterLink :to="{ name: 'list', query: { districtId } }" class="btn btn-gray btn-block">{{ district?.name }} 전체 목록 보기</RouterLink>
       </div>
 
-      <RegionPicker v-if="showRegion" class="region-pop" :districts="districts" :model-value="districtId"
-                    @update:model-value="pickDistrict" @close="showRegion = false" @locate="locate" />
+      <Transition name="pop">
+        <RegionPicker v-if="showRegion" class="region-pop" :districts="districts" :model-value="nearMe ? null : districtId"
+                      @update:model-value="pickDistrict" @close="showRegion = false" @locate="locate" />
+      </Transition>
     </aside>
 
     <!-- 지도 위 컨트롤 -->
     <Transition name="pop">
-      <button v-if="dirty" class="research" @click="search"><Icon name="refresh" :size="16" />이 지역에서 다시 찾기</button>
+      <button v-if="dirty" type="button" class="research" @click="search"><Icon name="refresh" :size="16" />이 지역에서 다시 찾기</button>
     </Transition>
-    <div class="legend">
-      <span>밥풀 점수</span><ScoreBadge grade="HONOR" small /><ScoreBadge grade="RECOMMENDED" small /><ScoreBadge grade="NORMAL" small /><ScoreBadge grade="BELOW" small /><ScoreBadge grade="COLLECTING" small />
+    <div class="legend" aria-label="점수 배지 안내">
+      <ScoreBadge grade="HONOR" /><span>4.0 이상</span><ScoreBadge grade="RECOMMENDED" /><span>3.5 이상</span><ScoreBadge grade="NORMAL" /><span>3.0 이상</span>
     </div>
     <div class="ctrl">
-      <button class="cbtn" title="내 위치" @click="locate"><Icon name="locate" :size="21" /></button>
-      <div class="zoom"><button @click="mapRef?.zoomBy(-1)"><Icon name="plus" :size="20" /></button><button @click="mapRef?.zoomBy(1)"><Icon name="minus" :size="20" /></button></div>
+      <button type="button" class="cbtn" aria-label="내 위치로 이동" @click="locate"><Icon name="locate" :size="20" /></button>
+      <div class="zoom"><button type="button" aria-label="지도 확대" @click="mapRef?.zoomBy(-1)"><Icon name="plus" :size="20" /></button><button type="button" aria-label="지도 축소" @click="mapRef?.zoomBy(1)"><Icon name="minus" :size="20" /></button></div>
     </div>
     <RouterLink to="/chat" class="ai-fab"><Icon name="spark" :size="18" />AI에게 맛집 묻기</RouterLink>
 
@@ -146,41 +169,51 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.home { position: relative; height: calc(100vh - var(--nav-h)); overflow: hidden; }
+.home { position: relative; height: calc(100vh - var(--nav-h)); min-height: 560px; overflow: hidden; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .map { position: absolute; inset: 0; }
-.sheet { position: absolute; left: 20px; top: 20px; bottom: 20px; width: 384px; z-index: 5; background: #fff; border-radius: 24px; box-shadow: var(--sh-2); display: flex; flex-direction: column; }
-.sheet-top { padding: 20px 20px 8px; }
-.search-row { display: flex; gap: 8px; }
-.region { display: flex; align-items: center; gap: 5px; height: 48px; padding: 0 12px; border-radius: 14px; background: var(--gray-100); font-size: 15px; font-weight: 800; white-space: nowrap; color: var(--ink); }
-.region :deep(svg:first-child) { color: var(--brand); }
-.region.on { background: var(--brand-50); color: var(--brand); box-shadow: inset 0 0 0 1.5px var(--brand); }
-.search-row { min-width: 0; }
-.search { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--gray-100); color: var(--gray-500); }
-.search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font-size: 15px; color: var(--ink); }
-.clear { color: var(--gray-400); }
-.chips { display: flex; gap: 6px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
-.chips .chip { height: 32px; font-size: 13px; }
-.list-head { display: flex; align-items: flex-end; margin-top: 18px; }
-.list-head h2 { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-.list-head p { font-size: 13px; color: var(--gray-600); margin-top: 2px; }
-.sort { margin-left: auto; border: 0; background: none; font-size: 14px; font-weight: 700; color: var(--gray-700); cursor: pointer; outline: 0; }
-.list { flex: 1; overflow-y: auto; padding: 4px 8px; }
-.sheet-foot { padding: 12px 20px 18px; border-top: 1px solid var(--gray-100); }
-.region-pop { position: absolute; left: 20px; top: 76px; z-index: 20; }
+.sheet { position: absolute; left: var(--s-4); top: var(--s-4); bottom: var(--s-4); width: 392px; z-index: 8; background: var(--white); border-radius: var(--r-lg); box-shadow: var(--sh-2); display: flex; flex-direction: column; }
+.sheet-top { padding: var(--s-4) var(--s-4) 0; }
+.search-row { display: flex; gap: var(--s-2); }
+.region { display: flex; align-items: center; flex: none; gap: var(--s-1); height: 48px; padding: 0 var(--s-3) 0 var(--s-4); border-radius: var(--r-md); background: var(--gray-100); font-weight: 700; white-space: nowrap; transition: background var(--fast); }
+.region:hover, .region.on { background: var(--gray-200); }
+.region svg { transition: transform var(--slow) var(--ease); }
+.region.on svg { transform: rotate(180deg); }
+.search { flex: 1; min-width: 0; }
+.clear { width: 28px; height: 28px; }
+/* 칩은 가로로 스크롤되고, 오른쪽 끝을 흐리게 해서 더 있다는 것을 보여준다 */
+.chips { display: flex; gap: 6px; margin: var(--s-3) calc(var(--s-4) * -1) 0; padding: 2px var(--s-5) 2px var(--s-4); overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(90deg, #000 calc(100% - 40px), transparent); }
+.chips::-webkit-scrollbar { display: none; }
+.list-head { display: flex; align-items: center; justify-content: space-between; padding: var(--s-4) var(--s-3) var(--s-2) var(--s-4); }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 var(--s-1) var(--s-2); scrollbar-width: thin; scrollbar-color: var(--gray-300) transparent; }
+.sk { display: flex; gap: var(--s-4); padding: var(--s-3); }
+.sq { width: 72px; height: 72px; flex: none; }
+.ln { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--s-2); }
+.ln .skeleton { height: 14px; border-radius: var(--r-xs); }
+.sheet-foot { padding: var(--s-3) var(--s-4) var(--s-4); border-top: 1px solid var(--gray-200); }
+.region-pop { position: absolute; left: var(--s-4); top: 72px; z-index: 20; }
 
-.research { position: absolute; left: calc(50% + 200px); top: 20px; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 6px; height: 42px; padding: 0 18px; border-radius: 999px; background: #fff; box-shadow: var(--sh-2); font-size: 14px; font-weight: 700; }
-.research :deep(svg) { color: var(--brand); }
-.legend { position: absolute; right: 20px; top: 20px; z-index: 6; display: flex; align-items: center; gap: 6px; background: #fff; border-radius: 12px; padding: 8px 12px; box-shadow: var(--sh-1); }
-.legend > span { font-size: 12px; font-weight: 700; color: var(--gray-600); margin-right: 2px; }
-.ctrl { position: absolute; right: 20px; bottom: 96px; z-index: 6; display: flex; flex-direction: column; gap: 10px; }
-.cbtn, .zoom button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink); }
-.cbtn { border-radius: 12px; background: #fff; box-shadow: var(--sh-1); }
-.zoom { border-radius: 12px; background: #fff; box-shadow: var(--sh-1); overflow: hidden; }
-.zoom button + button { border-top: 1px solid var(--gray-100); }
-.ai-fab { position: absolute; right: 20px; bottom: 24px; z-index: 6; display: flex; align-items: center; gap: 8px; height: 54px; padding: 0 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 800; box-shadow: var(--sh-2); }
-.ai-fab :deep(svg) { color: var(--brand); }
-.preview { position: absolute; left: 424px; bottom: 24px; z-index: 7; }
-.pop-enter-active, .pop-leave-active { transition: all .2s; }
+.research { position: absolute; left: 424px; top: var(--s-4); z-index: 6; display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 var(--s-4); border-radius: var(--r-full); background: var(--brand-strong); color: var(--white); box-shadow: var(--sh-2); font-size: var(--fs-sub); font-weight: 700; transition: background var(--fast); }
+.research:hover { background: var(--brand-hover); }
+.legend { position: absolute; right: var(--s-4); top: var(--s-4); z-index: 6; display: flex; align-items: center; gap: 6px; height: 40px; background: var(--white); border-radius: var(--r-md); padding: 0 var(--s-3); box-shadow: var(--sh-2); font-size: var(--fs-badge); color: var(--gray-700); }
+.legend span + .badge { margin-left: var(--s-2); }
+.ctrl { position: absolute; right: var(--s-4); bottom: 96px; z-index: 6; display: flex; flex-direction: column; gap: var(--s-2); }
+.cbtn, .zoom { border-radius: var(--r-md); background: var(--white); box-shadow: var(--sh-2); overflow: hidden; }
+.cbtn, .zoom button { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--gray-800); transition: background var(--fast); }
+.cbtn:hover, .zoom button:hover { background: var(--gray-100); }
+.zoom button:focus-visible { outline-offset: -2px; }
+.zoom button + button { border-top: 1px solid var(--gray-200); }
+.ai-fab { position: absolute; right: var(--s-4); bottom: var(--s-6); z-index: 6; display: flex; align-items: center; gap: var(--s-2); height: 48px; padding: 0 var(--s-5) 0 var(--s-4); border-radius: var(--r-full); background: var(--ink); color: var(--white); font-weight: 700; box-shadow: var(--sh-2); transition: background var(--fast); }
+.ai-fab:hover { background: var(--gray-800); }
+.ai-fab svg { color: var(--gold); }
+.preview { position: absolute; left: 424px; bottom: var(--s-4); z-index: 7; }
+.pop-enter-active, .pop-leave-active { transition: opacity var(--fast), transform var(--slow) var(--ease); }
 .pop-enter-from, .pop-leave-to { opacity: 0; transform: translateY(8px); }
-.research.pop-enter-from, .research.pop-leave-to { transform: translate(-50%, -6px); }
+@media (max-width: 760px) {
+  .sheet { left: 0; right: 0; bottom: 0; top: 45%; width: auto; border-radius: var(--r-lg) var(--r-lg) 0 0; }
+  .legend, .ai-fab, .ctrl { display: none; }
+  .research { left: 50%; transform: translateX(-50%); }
+  .region-pop { left: var(--s-2); right: var(--s-2); width: auto; top: auto; bottom: var(--s-2); }
+  .preview { left: var(--s-2); right: var(--s-2); width: auto; bottom: auto; top: var(--s-2); }
+}
 </style>

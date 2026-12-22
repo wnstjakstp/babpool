@@ -34,7 +34,10 @@
   /* 색: 사진 없는 가게, 샘플 지도 */
   --thumb-1: #f7f1e8; --thumb-2: #f3f1ec; --thumb-3: #f8efe9;
   --thumb-ink: #94836d;
-  --map-land: #f4f3ef; --map-road: #fff; --map-lane: #faf9f6; --map-park: #e4eedd;
+  --map-land: #f4f3ef; --map-road: #fff; --map-lane: #fbfaf8; --map-park: #e1ecd9;
+
+  /* 카카오 지도 타일을 차분하게: 채도·대비를 낮춰 점수 핀이 먼저 보이게 한다 */
+  --map-filter: saturate(0.55) contrast(0.48) brightness(1.35);
 
   /* 타이포 4단계 + 점수 숫자 */
   --fs-title: 28px;
@@ -60,6 +63,8 @@
   --sh-1: 0 1px 3px rgba(25, 31, 40, 0.1);
   --sh-2: 0 2px 6px rgba(25, 31, 40, 0.06), 0 8px 24px rgba(25, 31, 40, 0.1);
   --sh-3: 0 16px 48px rgba(25, 31, 40, 0.2);
+  --sh-pin: 0 0 0 1px rgba(25, 31, 40, 0.1), 0 3px 8px rgba(25, 31, 40, 0.22);
+  --sh-pin-on: 0 0 0 1px rgba(25, 31, 40, 0.12), 0 8px 20px rgba(25, 31, 40, 0.34);
 
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   --fast: 150ms;
@@ -179,21 +184,21 @@ textarea.input { display: block; height: auto; padding: var(--s-3) var(--s-4); l
 .pin-body {
   position: relative; display: flex; align-items: center; gap: 5px; height: 32px; padding: 0 var(--s-3); border-radius: var(--r-full);
   font-size: var(--fs-sub); font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
-  background: var(--white); color: var(--ink); border: 1px solid var(--gray-300); box-shadow: var(--sh-2);
+  background: var(--white); color: var(--ink); border: 2px solid var(--white); box-shadow: var(--sh-pin);
   transition: transform var(--fast) var(--ease); transform-origin: 50% 100%;
 }
 .pin-body::after {
-  content: ''; position: absolute; left: 50%; bottom: -5px; width: 9px; height: 9px; margin-left: -5px;
+  content: ''; position: absolute; left: 50%; bottom: -7px; width: 11px; height: 11px; margin-left: -6px;
   background: inherit; border: inherit; border-top-color: transparent; border-left-color: transparent;
   border-radius: 0 0 2px 0; transform: rotate(45deg); clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
 .pin:hover .pin-body { transform: scale(1.06); }
 .pin-no { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; margin-left: -6px; border-radius: 50%; background: var(--ink); color: var(--white); font-size: var(--fs-badge); }
 .pin-name { font-weight: 600; }
-.pin.HONOR .pin-body { background: var(--gold); border-color: var(--gold); }
-.pin.RECOMMENDED .pin-body { color: var(--brand-strong); border-color: var(--brand-strong); }
+.pin.HONOR .pin-body { background: var(--gold); }
+.pin.RECOMMENDED .pin-body { background: var(--brand-100); color: var(--brand-strong); }
 .pin.BELOW .pin-body, .pin.COLLECTING .pin-body { color: var(--gray-600); font-weight: 600; }
-.pin.selected .pin-body { background: var(--brand-strong); border-color: var(--brand-strong); color: var(--white); transform: scale(1.12); }
+.pin.selected .pin-body { background: var(--brand-strong); color: var(--white); font-weight: 800; box-shadow: var(--sh-pin-on); transform: scale(1.35); }
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
