@@ -12,7 +12,7 @@ SSAFY 서울 17반 8팀 "김밥풀" (팀장 김준서, 팀원 김민서). **발�
 - ❌ 백엔드(`bappool-backend`), AI 서버(`bappool-ai`) 코드는 **건드리지 않는다.**
 - ❌ **API 계약을 바꾸지 않는다**: `src/api/index.js`의 URL, 요청/응답 필드 이름(`weightedScore`, `badge`, `collecting`, `trustLevel` 등)은 백엔드와 맞춰져 있다. 화면 표시만 바꾼다.
 - ❌ 새 라이브러리 추가는 사용자에게 먼저 묻는다 (지금은 vue, vue-router, pinia, axios만 사용).
-- 디자인 작업 중에는 `.env.local`의 `VITE_USE_MOCK=true`(가짜 데이터)로 확인해도 된다. 아직 백엔드에 없는 API(지도 범위·찜)가 있어서 실서버로는 홈 지도가 비어 보인다.
+- 디자인 작업 중에는 `.env.local`의 `VITE_USE_MOCK=true`(가짜 데이터)로 확인해도 된다. 아직 백엔드에 없는 API(지도 범위 S04)가 있어서 실서버로는 홈 지도가 비어 보인다.
 - 화면 확인은 Playwright MCP로 `http://localhost:5173`을 열어서 스크린샷을 보며 한다.
 
 ## 3. 디자인 방향
@@ -63,10 +63,11 @@ cd bappool-ai && source .venv/bin/activate && uvicorn app.main:app --reload --po
 테스트 계정: `junseo@bappool.com` / `pool1234` (관리자: `admin@bappool.com` / `pool1234`)
 
 ## 6. API 현황 (스프링 37개)
-- 코드 있음 30개: 회원 U01~U09, 구·카테고리 M01~M02, 음식점 S01~S03, 후기 R01~R08, 업로드 F01, AI01~AI03, 관리자 ADM03~ADM06
-- **구현 필요 4개**: S04 `GET /api/restaurants/in-bounds`(홈 지도, 준서), S06·S07 `POST/DELETE /api/restaurants/{id}/favorite`, S08 `GET /api/users/me/favorites`(찜, 민서)
+- 코드 있음 33개: 회원 U01~U09, 구·카테고리 M01~M02, 음식점 S01~S03, 찜 S06~S08, 후기 R01~R08, 업로드 F01, AI01~AI03, 관리자 ADM03~ADM06
+- 찜 완료(민서): S06·S07 `POST/DELETE /api/restaurants/{id}/favorite`, S08 `GET /api/users/me/favorites`
+- **구현 필요 1개**: S04 `GET /api/restaurants/in-bounds`(홈 지도, 준서)
 - 선택 3개: S05 nearby, ADM01·ADM02
-- 알려진 불일치: 백엔드 상세 응답은 `favorited`, Vue는 `r.favorite`를 읽음 → 찜 구현 때 백엔드를 `favorite`로 맞출 예정 (지금 프론트에서 바꾸지 말 것)
+- 알려진 문제: 목록(S01) 응답에는 아직 `favorite` 값이 안 채워짐 — `search` SQL에 `favoriteColumn` 미적용, 백엔드 담당자 확인 예정
 - 오류 응답 형식: `{code, message, fieldErrors}` → `http.js`가 `message`를 토스트로 보여줌
 - 상세 명세: Claude Doc "밥풀 API 총정리와 역할 분담"
 
@@ -87,7 +88,8 @@ cd bappool-ai && source .venv/bin/activate && uvicorn app.main:app --reload --po
 - [x] Vue 전체 화면 1차 완성 (mock 모드 동작)
 - [x] FastAPI AI 서버 + 스프링 연동 코드 (mock 모드 테스트 통과, GMS 키 대기)
 - [ ] **프론트 디자인 다듬기** ← 지금 Claude Code 작업
-- [ ] S04 지도 범위, S06~S08 찜 구현
+- [x] S06~S08 찜 구현
+- [ ] S04 지도 범위 구현
 - [ ] `VITE_USE_MOCK=false`로 전체 화면 실서버 연결 확인
 - [ ] GMS 키 → AI 요약 일괄 생성 → 챗봇 확인
 - [ ] 발표 리허설 (시연 순서: 홈 지도 → 상세(점수 근거·AI 요약) → 후기 작성(점수 변화) → 챗봇 → 마이페이지)
