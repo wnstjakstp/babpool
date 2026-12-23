@@ -88,7 +88,7 @@ cd bappool-ai && source .venv/bin/activate && uvicorn app.main:app --reload --po
 - [x] DB 구축(15테이블, 가게 250·후기 1584·회원 56), 스프링 실행 확인, Swagger 추가
 - [x] Vue 전체 화면 1차 완성 (mock 모드 동작)
 - [x] FastAPI AI 서버 + 스프링 연동 코드 (mock 모드 테스트 통과, GMS 키 대기)
-- [ ] **프론트 디자인 다듬기** ← 지금 Claude Code 작업
+- [x] 프론트 디자인 다듬기 (접근성·대비·탭 제목 포함). 화면 캡처 13장은 `docs/screens/`
 - [x] S06~S08 찜 구현
 - [x] S04 지도 범위, 목록·지도 찜 여부 표시 구현
 - [x] `VITE_USE_MOCK=false`로 전체 화면 실서버 연결 확인 (12/23, 프론트 수정 반영)
