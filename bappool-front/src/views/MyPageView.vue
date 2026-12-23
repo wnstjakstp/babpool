@@ -59,25 +59,25 @@ async function logout() { await auth.logout(); toast.show('로그아웃했어요
       <aside class="col">
         <div class="card pad profile">
           <span class="avatar">{{ auth.me?.nickname?.[0] }}</span>
-          <div><b>{{ auth.me?.nickname }}</b><p>{{ auth.me?.email }}</p></div>
+          <div><h1>{{ auth.me?.nickname }}</h1><p>{{ auth.me?.email }}</p></div>
         </div>
         <div class="card pad" v-if="trust">
-          <div class="muted lbl">내 신뢰도</div>
-          <div class="ts"><strong>{{ Number(trust.trustScore).toFixed(1) }}</strong><span class="of">/ 100</span><TrustLevel :level="trust.trustLevel" style="margin-left:auto" /></div>
-          <div class="track"><i :style="{ width: trust.trustScore + '%' }" /></div>
+          <h2 class="lbl">내 신뢰도</h2>
+          <div class="ts"><strong>{{ Number(trust.trustScore).toFixed(1) }}</strong><span class="of">/ 100</span><TrustLevel :level="trust.trustLevel" class="mylv" /></div>
+          <div class="track big"><i class="accent" :style="{ width: trust.trustScore + '%' }" /></div>
           <div class="under"><span>Lv{{ trust.trustLevel }}</span><span v-if="trust.trustLevel < 5">다음 등급까지 {{ nextGap(trust.trustScore) }}</span></div>
           <div class="wnote">내 후기 1개는 점수에 <b>{{ weight(trust.trustScore) }}배</b> 무게로 반영돼요</div>
         </div>
         <div class="card menu">
-          <button @click="tab = 'favs'"><Icon name="heart" :size="19" />찜한 가게 {{ favs.length }}<Icon name="chev" :size="17" class="end" /></button>
-          <button @click="logout"><Icon name="logout" :size="19" />로그아웃<Icon name="chev" :size="17" class="end" /></button>
+          <button type="button" @click="tab = 'favs'"><Icon name="heart" :size="19" />찜한 가게 {{ favs.length }}<Icon name="chev" :size="17" class="end" /></button>
+          <button type="button" @click="logout"><Icon name="logout" :size="19" />로그아웃<Icon name="chev" :size="17" class="end" /></button>
         </div>
         <button type="button" class="leave" @click="leaving = true">회원 탈퇴</button>
       </aside>
 
       <section class="col">
         <div class="card pad" v-if="trust">
-          <div class="h"><b>신뢰도는 이렇게 계산돼요</b><span class="muted">매일 03:00 갱신</span></div>
+          <div class="h"><h2>신뢰도는 이렇게 계산돼요</h2><span class="muted">매일 03:00 갱신</span></div>
           <div class="factors">
             <div v-for="[k, label, desc] in FACTORS" :key="k">
               <div class="f-top"><b>{{ label }}</b><span>{{ desc(trust) }}</span></div>
@@ -88,9 +88,9 @@ async function logout() { await auth.logout(); toast.show('로그아웃했어요
         </div>
 
         <div class="card pad">
-          <div class="seg"><button :class="{ on: tab === 'reviews' }" @click="tab = 'reviews'">내가 쓴 후기 {{ reviews?.totalElements ?? '' }}</button><button :class="{ on: tab === 'favs' }" @click="tab = 'favs'">찜 {{ favs.length }}</button></div>
+          <div class="seg"><button type="button" :aria-pressed="tab === 'reviews'" :class="{ on: tab === 'reviews' }" @click="tab = 'reviews'">내가 쓴 후기 {{ reviews?.totalElements ?? '' }}</button><button type="button" :aria-pressed="tab === 'favs'" :class="{ on: tab === 'favs' }" @click="tab = 'favs'">찜 {{ favs.length }}</button></div>
           <template v-if="tab === 'reviews'">
-            <EmptyState v-if="reviews && !reviews.content.length" icon="edit" title="아직 쓴 후기가 없어요" desc="후기를 쓰면 신뢰도가 쌓여요" />
+            <EmptyState v-if="reviews && !reviews.content.length" icon="edit" title="아직 쓴 후기가 없어요" desc="후기를 쓰면 신뢰도가 쌓여요"><RouterLink to="/restaurants" class="btn btn-gray btn-sm">가게 둘러보기</RouterLink></EmptyState>
             <RouterLink v-for="v in reviews?.content" :key="v.reviewId" :to="`/restaurants/${v.restaurantId}`" class="my-rv">
               <Thumb :src="shops[v.restaurantId]?.thumbnailUrl" :category="shops[v.restaurantId]?.categoryName" :icon="24" class="th" />
               <div class="b"><div class="t"><b>{{ v.restaurantName }}</b><StarRating :model-value="Number(v.rating)" :size="13" /></div><p>{{ v.content }}</p></div>
@@ -99,7 +99,7 @@ async function logout() { await auth.logout(); toast.show('로그아웃했어요
             <button v-if="hasMore" type="button" class="btn btn-gray btn-block more" :disabled="moreBusy" @click="more">{{ moreBusy ? '불러오는 중…' : `후기 더 보기 (${reviews.content.length}/${reviews.totalElements})` }}</button>
           </template>
           <template v-else>
-            <EmptyState v-if="!favs.length" icon="heart" title="찜한 가게가 없어요" desc="가게 상세에서 하트를 눌러 보세요" />
+            <EmptyState v-if="!favs.length" icon="heart" title="찜한 가게가 없어요" desc="가게 상세에서 하트를 눌러 보세요"><RouterLink to="/restaurants" class="btn btn-gray btn-sm">가게 둘러보기</RouterLink></EmptyState>
             <RestaurantRow v-for="r in favs" :key="r.restaurantId" :r="r" @click="router.push(`/restaurants/${r.restaurantId}`)" />
           </template>
         </div>
@@ -116,34 +116,46 @@ async function logout() { await auth.logout(); toast.show('로그아웃했어요
 </template>
 
 <style scoped>
-.grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; align-items: start; }
-.col { display: flex; flex-direction: column; gap: 14px; }
-.pad { padding: 22px 24px; }
-.profile { display: flex; align-items: center; gap: 14px; }
-.avatar { width: 58px; height: 58px; border-radius: 50%; background: var(--brand-50); color: var(--brand); font-size: 24px; font-weight: 800; display: flex; align-items: center; justify-content: center; }
-.profile b { font-size: 20px; } .profile p { font-size: 13px; color: var(--gray-600); margin-top: 2px; }
-.lbl { font-size: 14px; font-weight: 700; }
-.ts { display: flex; align-items: flex-end; gap: 6px; margin-top: 4px; }
-.ts strong { font-size: 46px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.1; } .ts .of { font-size: 15px; color: var(--gray-500); padding-bottom: 8px; }
-.track { height: 8px; border-radius: 4px; background: var(--gray-100); overflow: hidden; margin-top: 8px; }
-.track i { display: block; height: 100%; border-radius: 4px; background: var(--brand); } .track i.bad { background: var(--danger); }
-.under { display: flex; justify-content: space-between; font-size: 12px; color: var(--gray-400); margin-top: 6px; }
-.wnote { margin-top: 16px; padding: 12px 14px; border-radius: 12px; background: var(--brand-50); font-size: 13px; color: #b55a14; }
-.menu { padding: 6px; } .menu button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px; font-size: 15px; font-weight: 600; border-radius: 12px; }
-.menu button:hover { background: var(--gray-50); } .menu :deep(svg) { color: var(--gray-500); } .end { margin-left: auto; }
-.h { display: flex; align-items: baseline; gap: 8px; } .h b { font-size: 17px; } .h span { font-size: 12px; }
-.factors { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 36px; margin-top: 16px; }
-.f-top { display: flex; justify-content: space-between; font-size: 13px; } .f-top span { color: var(--gray-600); }
-.formula { margin-top: 18px; font-size: 12px; color: var(--gray-500); font-family: ui-monospace, monospace; }
-.my-rv { display: flex; gap: 14px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--gray-100); }
-.my-rv:first-of-type { margin-top: 8px; }
+.grid { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.col { display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.profile { display: flex; align-items: center; gap: var(--s-4); }
+.profile .avatar { width: 56px; height: 56px; font-size: 20px; }
+.profile h1 { font-size: 20px; }
+.profile p { font-size: var(--fs-sub); color: var(--gray-600); }
+.lbl { font-size: var(--fs-sub); color: var(--gray-700); letter-spacing: 0; }
+.ts { display: flex; align-items: center; gap: 6px; margin-top: var(--s-1); }
+.ts strong { font-size: var(--fs-score-lg); font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ts .of { color: var(--gray-600); align-self: flex-end; padding-bottom: 6px; }
+.mylv { margin-left: auto; }
+.track { margin-top: var(--s-2); }
+.track.big { height: 8px; }
+.under { display: flex; justify-content: space-between; font-size: var(--fs-sub); color: var(--gray-600); margin-top: 6px; }
+.wnote { margin-top: var(--s-4); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); background: var(--gray-50); font-size: var(--fs-sub); color: var(--gray-700); }
+.wnote b { color: var(--ink); }
+.menu { padding: 6px; }
+.menu button { width: 100%; display: flex; align-items: center; gap: var(--s-3); height: 48px; padding: 0 var(--s-4); font-weight: 600; border-radius: var(--r-md); transition: background var(--fast); }
+.menu button:hover { background: var(--gray-100); }
+.menu svg { color: var(--gray-600); }
+.menu .end { margin-left: auto; color: var(--gray-500); }
+.h { display: flex; align-items: baseline; gap: var(--s-2); }
+.h span { font-size: var(--fs-sub); }
+.factors { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-4) var(--s-6); margin-top: var(--s-4); }
+.f-top { display: flex; justify-content: space-between; font-size: var(--fs-sub); }
+.f-top span { color: var(--gray-600); }
+.formula { margin-top: var(--s-5); font-size: var(--fs-sub); color: var(--gray-600); font-variant-numeric: tabular-nums; }
+.my-rv { display: flex; gap: var(--s-4); align-items: center; margin: 0 calc(var(--s-3) * -1); padding: var(--s-3); border-radius: var(--r-md); transition: background var(--fast); }
+.my-rv:hover { background: var(--gray-50); }
+.seg + .my-rv { margin-top: var(--s-3); }
 .th { width: 56px; height: 56px; }
+.b { flex: 1; min-width: 0; }
+.t { display: flex; gap: var(--s-2); align-items: center; }
+.b p { color: var(--gray-700); font-size: var(--fs-sub); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.d { font-size: var(--fs-sub); color: var(--gray-600); font-variant-numeric: tabular-nums; }
 .more { margin-top: var(--s-4); }
 .leave { align-self: flex-start; min-height: 36px; padding: 0 var(--s-4); font-size: var(--fs-sub); color: var(--gray-600); text-decoration: underline; text-underline-offset: 3px; }
 .leave:hover { color: var(--danger); }
 .leave-d { margin-top: var(--s-3); line-height: 1.6; color: var(--gray-700); }
-.leave-acts { display: flex; gap: var(--s-2); margin-top: var(--s-5); } .leave-acts .btn { flex: 1; }
-.b { flex: 1; min-width: 0; } .t { display: flex; gap: 8px; align-items: center; font-size: 15px; }
-.b p { font-size: 13px; color: var(--gray-600); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.d { font-size: 12px; color: var(--gray-400); }
+.leave-acts { display: flex; gap: var(--s-2); margin-top: var(--s-5); }
+.leave-acts .btn { flex: 1; }
+@media (max-width: 1000px) { .grid { grid-template-columns: minmax(0, 1fr); } }
 </style>

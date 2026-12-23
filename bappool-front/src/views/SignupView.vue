@@ -37,12 +37,12 @@ async function submit() {
 <template>
   <AuthShell title="밥풀 시작하기" sub="가입하면 Lv1 새싹부터 시작해요">
     <form class="fields" @submit.prevent="submit">
-      <div><label class="label">이메일</label><input v-model="f.email" class="input" :class="{ error: err.email }" placeholder="you@bappool.com" /><p v-if="err.email" class="help error">{{ err.email }}</p></div>
-      <div><label class="label">닉네임</label><input v-model="f.nickname" class="input" :class="{ error: err.nickname }" placeholder="2~12자" /><p v-if="err.nickname" class="help error">{{ err.nickname }}</p></div>
-      <div><label class="label">비밀번호</label><input v-model="f.password" type="password" class="input" :class="{ error: err.password }" placeholder="8~20자, 영문+숫자" />
-        <p v-if="err.password" class="help error">{{ err.password }}</p><p v-else-if="f.password && pwOk" class="help ok">안전한 비밀번호예요</p></div>
-      <div><label class="label">비밀번호 확인</label><input v-model="f.password2" type="password" class="input" :class="{ error: err.password2 }" placeholder="한 번 더 입력" /><p v-if="err.password2" class="help error">{{ err.password2 }}</p></div>
-      <p v-if="err._" class="help error">{{ err._ }}</p>
+      <div><label class="label" for="email">이메일</label><input id="email" v-model="f.email" type="email" autocomplete="email" :aria-invalid="!!err.email" aria-describedby="email-help" class="input" :class="{ error: err.email }" placeholder="you@bappool.com" /><p v-if="err.email" id="email-help" class="help error" role="alert">{{ err.email }}</p></div>
+      <div><label class="label" for="nickname">닉네임</label><input id="nickname" v-model="f.nickname" autocomplete="nickname" :aria-invalid="!!err.nickname" aria-describedby="nickname-help" class="input" :class="{ error: err.nickname }" placeholder="2~12자" /><p v-if="err.nickname" id="nickname-help" class="help error" role="alert">{{ err.nickname }}</p></div>
+      <div><label class="label" for="password">비밀번호</label><input id="password" v-model="f.password" autocomplete="new-password" :aria-invalid="!!err.password" aria-describedby="password-help" type="password" class="input" :class="{ error: err.password }" placeholder="8~20자, 영문+숫자" />
+        <p v-if="err.password" id="password-help" class="help error" role="alert">{{ err.password }}</p><p v-else-if="f.password && pwOk" id="password-help" class="help ok">안전한 비밀번호예요</p></div>
+      <div><label class="label" for="password2">비밀번호 확인</label><input id="password2" v-model="f.password2" autocomplete="new-password" :aria-invalid="!!err.password2" aria-describedby="password2-help" type="password" class="input" :class="{ error: err.password2 }" placeholder="한 번 더 입력" /><p v-if="err.password2" id="password2-help" class="help error" role="alert">{{ err.password2 }}</p></div>
+      <p v-if="err._" class="help error" role="alert">{{ err._ }}</p>
       <button class="btn btn-primary btn-lg btn-block" :disabled="loading">{{ loading ? '가입 중…' : '가입하기' }}</button>
     </form>
     <p class="foot">이미 계정이 있나요? <RouterLink to="/login">로그인</RouterLink></p>
@@ -50,6 +50,6 @@ async function submit() {
 </template>
 
 <style scoped>
-.fields { display: flex; flex-direction: column; gap: 14px; }
-.foot { text-align: center; font-size: 14px; color: var(--gray-600); margin-top: 18px; } .foot a { color: var(--brand); font-weight: 700; }
+.foot a { display: inline-block; padding: var(--s-1); color: var(--brand-strong); font-weight: 700; }
+.foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
 </style>

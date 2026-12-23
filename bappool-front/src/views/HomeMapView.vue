@@ -16,7 +16,9 @@ import { useToast } from '@/stores/toast'
 const router = useRouter()
 const toast = useToast()
 const mapRef = ref(null)
-const GANGNAM = { lat: 37.5172, lng: 127.0473 } // 첫 화면 중심: 기본으로 고른 강남구의 가운데
+// 왼쪽 목록 패널(약 420px)이 지도를 가려서, 구의 가운데가 패널 오른쪽 빈 곳에 오게 중심을 서쪽으로 옮긴다 (확대 5에서 약 210px)
+const PANEL_SHIFT = window.innerWidth > 760 ? 0.0096 : 0
+const GANGNAM = { lat: 37.5172, lng: 127.0473 - PANEL_SHIFT } // 첫 화면: 기본으로 고른 강남구
 const HOME_LEVEL = 5                      // 카카오 확대 수준: 동네 단위로 역과 큰 길이 보이는 정도 (작을수록 확대)
 
 const districts = ref([])
@@ -82,7 +84,7 @@ function moveAndSearch(lat, lng, level) {
 }
 function pickDistrict(id) {
   districtId.value = id; scope.value = 'gu'; showRegion.value = false; selectedId.value = null
-  if (district.value) mapRef.value?.panTo(district.value.centerLat, district.value.centerLng, HOME_LEVEL)
+  if (district.value) mapRef.value?.panTo(district.value.centerLat, district.value.centerLng - PANEL_SHIFT, HOME_LEVEL)
   search()
 }
 function locate() {
