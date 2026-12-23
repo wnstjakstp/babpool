@@ -60,7 +60,7 @@ async function loadReviews(append = false) {
 }
 async function loadDetail() {
   const rid = id.value
-  try { const d = await restaurantApi.detail(rid); if (rid === id.value) r.value = d }
+  try { const d = await restaurantApi.detail(rid); if (rid === id.value) { r.value = d; if (route.name === 'detail') document.title = `${d.name} · 밥풀` } }
   catch (e) { if (rid === id.value) error.value = e }
 }
 async function load() {
@@ -120,7 +120,7 @@ async function share() {
       <nav class="crumb" aria-label="현재 위치"><RouterLink to="/restaurants">음식점 목록</RouterLink><Icon name="chev" :size="14" />{{ r.districtName }}<Icon name="chev" :size="14" />{{ r.categoryName }}</nav>
 
       <div v-if="photos.length" class="gallery" :class="'n' + photos.length">
-        <img v-for="(u, i) in photos" :key="u" :src="u" :alt="i === 0 ? `${r.name} 대표 사진` : `${r.name} 후기 사진 ${i}`" @error="brokenPhotos = new Set([...brokenPhotos, u])" />
+        <img v-for="(u, i) in photos" :key="u" :src="u" :alt="i === 0 ? `${r.name} 대표 사진` : `${r.name} 후기 사진 ${i}`" loading="lazy" @error="brokenPhotos = new Set([...brokenPhotos, u])" />
       </div>
 
       <header class="title">
@@ -230,7 +230,7 @@ async function share() {
 <style scoped>
 .detail { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s-7); align-items: start; }
 .crumb { display: flex; align-items: center; gap: var(--s-1); font-size: var(--fs-sub); color: var(--gray-600); }
-.crumb a { border-radius: var(--r-xs); }
+.crumb a { padding: 2px 0; border-radius: var(--r-xs); }
 .crumb a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
 .crumb svg { color: var(--gray-400); }
 
