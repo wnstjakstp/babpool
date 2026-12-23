@@ -13,7 +13,7 @@ const route = useRoute(); const router = useRouter()
 const auth = useAuthStore(); const toast = useToast()
 const districts = ref([]); const categories = ref([])
 // districtId가 null이면 서울 전체
-const q = reactive({ districtId: Number(route.query.districtId) || 1, categoryId: null, priceLevel: null, badge: null, q: '', sort: 'score', page: 0, size: 12 })
+const q = reactive({ districtId: route.query.districtId === 'all' ? null : Number(route.query.districtId) || 1, categoryId: null, priceLevel: null, badge: null, q: '', sort: 'score', page: 0, size: 12 })
 const data = ref(null); const loading = ref(false)
 const keyword = ref('')
 

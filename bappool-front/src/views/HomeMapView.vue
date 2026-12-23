@@ -16,6 +16,7 @@ import { useToast } from '@/stores/toast'
 const router = useRouter()
 const toast = useToast()
 const mapRef = ref(null)
+const GANGNAM = { lat: 37.5172, lng: 127.0473 } // 첫 화면 중심: 기본으로 고른 강남구의 가운데
 const HOME_LEVEL = 5                      // 카카오 확대 수준: 동네 단위로 역과 큰 길이 보이는 정도 (작을수록 확대)
 
 const districts = ref([])
@@ -26,14 +27,13 @@ const keyword = ref('')
 const sort = ref('score')
 const showRegion = ref(false)
 
-const items = ref([])                     // 현재 지도 범위 안 가게 (S04 응답)
+const items = ref([])                     // 목록과 핀에 보이는 지도 범위 안 가게 (S04 응답)
 const loading = ref(false)
 const bounds = ref(null)
 const dirty = ref(false)                  // 지도를 움직였는데 아직 다시 찾지 않음
 const selectedId = ref(null)
 const summary = ref('')
 const error = ref('')
-const nearMe = ref(false)                 // 내 위치 기준으로 보는 중
 const listEl = ref(null)
 
 const district = computed(() => districts.value.find((d) => d.districtId === districtId.value))
@@ -46,37 +46,50 @@ const filtered = computed(() => {
 })
 const selected = computed(() => items.value.find((r) => r.restaurantId === selectedId.value))
 
+// 목록의 기준: 'gu' 고른 구 전체(S01) · 'area' 지금 지도 화면(S04) · 'near' 내 위치 주변(S04)
+// 제목, 지역 버튼, 아래 버튼이 모두 이 값을 따라가서 화면 글자와 목록이 어긋나지 않는다
+const scope = ref('gu')
+const scopeName = computed(() => ({ gu: district.value?.name || '강남구', area: '지도 영역', near: '내 주변' }[scope.value]))
+let seq = 0, waiting = false
 async function search() {
-  if (!bounds.value) return
+  if (scope.value !== 'gu' && !bounds.value) return
+  const my = ++seq // 빨리 여러 번 바꿔도 마지막 결과만 보여준다
   loading.value = true; dirty.value = false; error.value = ''; waiting = false
+  const category = categoryId.value || undefined
   try {
-    const { swLat, swLng, neLat, neLng } = bounds.value
-    items.value = await restaurantApi.inBounds({ swLat, swLng, neLat, neLng, categoryId: categoryId.value || undefined })
+    let list
+    if (scope.value === 'gu') list = (await restaurantApi.list({ districtId: districtId.value, categoryId: category, size: 50 })).content
+    else {
+      const { swLat, swLng, neLat, neLng } = bounds.value
+      list = await restaurantApi.inBounds({ swLat, swLng, neLat, neLng, categoryId: category })
+    }
+    if (my === seq) items.value = list
   } catch (e) {
-    items.value = []; error.value = e.message || '잠시 후 다시 시도해 주세요'
-  } finally { loading.value = false }
+    if (my === seq) { items.value = []; error.value = e.message || '잠시 후 다시 시도해 주세요' }
+  } finally { if (my === seq) loading.value = false }
 }
-let first = true, waiting = false
 function onBounds(b) {
   bounds.value = b
-  if (first || waiting) { first = false; search() }
+  if (waiting) search()
   else if (b.byUser) dirty.value = true // 직접 지도를 옮겼을 때만 "다시 찾기"를 보여준다
 }
-// 지도를 옮기고, 옮긴 범위가 도착하면(onBounds) 다시 찾는다
+function searchArea() { scope.value = 'area'; search() }
+// 내 위치로 지도를 옮기고, 옮긴 범위가 도착하면(onBounds) 다시 찾는다
 function moveAndSearch(lat, lng, level) {
   waiting = true; selectedId.value = null
   mapRef.value?.panTo(lat, lng, level)
   setTimeout(() => { if (waiting) search() }, 1200) // 이미 그 자리라 범위 이벤트가 안 올 때
 }
 function pickDistrict(id) {
-  districtId.value = id; showRegion.value = false; nearMe.value = false
-  if (district.value) moveAndSearch(district.value.centerLat, district.value.centerLng, HOME_LEVEL)
+  districtId.value = id; scope.value = 'gu'; showRegion.value = false; selectedId.value = null
+  if (district.value) mapRef.value?.panTo(district.value.centerLat, district.value.centerLng, HOME_LEVEL)
+  search()
 }
 function locate() {
   showRegion.value = false
   if (!navigator.geolocation) return toast.show('이 브라우저는 위치를 지원하지 않아요', 'error')
   navigator.geolocation.getCurrentPosition(
-    (p) => { nearMe.value = true; moveAndSearch(p.coords.latitude, p.coords.longitude, 4) },
+    (p) => { scope.value = 'near'; moveAndSearch(p.coords.latitude, p.coords.longitude, 4) },
     () => toast.show('현재 위치를 알 수 없어요. 브라우저의 위치 권한을 확인해 주세요', 'error'),
     { timeout: 6000 },
   )
@@ -95,6 +108,7 @@ function resetFilter() { keyword.value = ''; if (categoryId.value) categoryId.va
 
 watch(categoryId, search)
 onMounted(async () => {
+  search()
   try { [districts.value, categories.value] = await Promise.all([metaApi.districts(), metaApi.categories()]) }
   catch (e) { toast.show(e.message || '지역 정보를 불러오지 못했어요', 'error') }
 })
@@ -103,14 +117,14 @@ onMounted(async () => {
 <template>
   <div class="home">
     <h1 class="sr">지도에서 맛집 찾기</h1>
-    <KakaoMap ref="mapRef" class="map" :level="HOME_LEVEL" :restaurants="filtered" :selected-id="selectedId" @bounds="onBounds" @select="select" />
+    <KakaoMap ref="mapRef" class="map" :level="HOME_LEVEL" :center="GANGNAM" :restaurants="filtered" :selected-id="selectedId" @bounds="onBounds" @select="select" />
 
     <!-- 왼쪽 목록 패널 -->
     <aside class="sheet">
       <div class="sheet-top">
         <div class="search-row">
           <button type="button" class="region" :class="{ on: showRegion }" :aria-expanded="showRegion" @click="showRegion = !showRegion">
-            {{ nearMe ? '내 주변' : district?.name || '지역' }}<Icon name="down" :size="16" />
+            {{ scopeName }}<Icon name="down" :size="16" />
           </button>
           <label class="search">
             <Icon name="search" :size="18" />
@@ -124,7 +138,7 @@ onMounted(async () => {
         </div>
       </div>
       <div class="list-head">
-        <h2>이 지역 맛집 <span class="num">{{ filtered.length }}</span>곳</h2>
+        <h2>{{ scopeName }} 맛집 <span class="num">{{ filtered.length }}</span>곳</h2>
         <SelectBox v-model="sort" label="정렬" plain><option value="score">점수 높은 순</option><option value="reviews">후기 많은 순</option></SelectBox>
       </div>
 
@@ -140,18 +154,18 @@ onMounted(async () => {
         <RestaurantRow v-for="r in filtered" v-else :key="r.restaurantId" :r="r" :active="r.restaurantId === selectedId" @click="select(r.restaurantId)" />
       </div>
       <div class="sheet-foot">
-        <RouterLink :to="{ name: 'list', query: { districtId } }" class="btn btn-gray btn-block">{{ district?.name }} 전체 목록 보기</RouterLink>
+        <RouterLink :to="{ name: 'list', query: { districtId: scope === 'gu' ? districtId : 'all' } }" class="btn btn-gray btn-block">{{ scope === 'gu' ? district?.name || '강남구' : '서울' }} 전체 목록 보기</RouterLink>
       </div>
 
       <Transition name="pop">
-        <RegionPicker v-if="showRegion" class="region-pop" :districts="districts" :model-value="nearMe ? null : districtId"
+        <RegionPicker v-if="showRegion" class="region-pop" :districts="districts" :model-value="scope === 'gu' ? districtId : null"
                       @update:model-value="pickDistrict" @close="showRegion = false" @locate="locate" />
       </Transition>
     </aside>
 
     <!-- 지도 위 컨트롤 -->
     <Transition name="pop">
-      <button v-if="dirty" type="button" class="research" @click="search"><Icon name="refresh" :size="16" />이 지역에서 다시 찾기</button>
+      <button v-if="dirty" type="button" class="research" @click="searchArea"><Icon name="refresh" :size="16" />이 지역에서 다시 찾기</button>
     </Transition>
     <div class="legend" aria-label="점수 배지 안내">
       <ScoreBadge grade="HONOR" /><span>4.0 이상</span><ScoreBadge grade="RECOMMENDED" /><span>3.5 이상</span><ScoreBadge grade="NORMAL" /><span>3.0 이상</span>
