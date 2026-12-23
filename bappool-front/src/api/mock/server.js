@@ -73,7 +73,9 @@ const routes = [
   }],
   ['get', /^\/restaurants\/(\d+)$/, ({ m }) => {
     const r = restaurants.find((x) => x.restaurantId === +m[1]); if (!r) throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
-    const hist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; reviewsOf(r.restaurantId).forEach((v) => hist[Math.round(v.rating)]++)
+    // 가짜 후기는 24개까지만 만들어 두므로, 그 비율을 전체 후기 수에 맞춰 늘린다 (합계 = reviewCount)
+    const hist = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 }; const all = reviewsOf(r.restaurantId)
+    for (let i = 0; i < r.reviewCount; i++) hist[Math.round(all[i % all.length].rating)]++
     return { ...card(r), roadAddress: r.roadAddress, phone: r.phone, openingHours: r.openingHours, status: r.status,
       tasteAvg: r.tasteAvg, serviceAvg: r.serviceAvg, moodAvg: r.moodAvg, valueAvg: r.valueAvg, ratingHist: JSON.stringify(hist) }
   }],
@@ -116,8 +118,23 @@ const routes = [
     for (const r of restaurants.slice(0, 60)) { const v = reviewsOf(r.restaurantId).find((x) => x.reviewId === +m[1]); if (v) return v }
     throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
   }],
-  ['put', /^\/reviews\/(\d+)$/, ({ body }) => { need(); return body }],
-  ['delete', /^\/reviews\/(\d+)$/, () => { need(); return {} }],
+  ['put', /^\/reviews\/(\d+)$/, ({ m, body }) => {
+    need()
+    for (const r of restaurants) { const v = reviewsOf(r.restaurantId).find((x) => x.reviewId === +m[1]); if (v) return Object.assign(v, body) }
+    throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
+  }],
+  ['delete', /^\/reviews\/(\d+)$/, ({ m }) => {
+    need()
+    for (const r of restaurants) {
+      const list = reviewsOf(r.restaurantId); const i = list.findIndex((x) => x.reviewId === +m[1])
+      if (i < 0) continue
+      const w = list[i].appliedWeight, sum = r.weightSum + 5
+      r.weightedScore = +((r.weightedScore * sum - w * list[i].rating) / (sum - w)).toFixed(2)
+      r.weightSum = +(r.weightSum - w).toFixed(2); r.reviewCount--; list.splice(i, 1)
+      return {}
+    }
+    throw new HttpError(404, 'NOT_FOUND', '찾을 수 없어요')
+  }],
   ['post', /^\/reviews\/(\d+)\/helpful$/, () => { need(); return {} }],
   ['delete', /^\/reviews\/(\d+)\/helpful$/, () => { need(); return {} }],
   ['post', /^\/reviews\/(\d+)\/reports$/, () => { need(); return {} }],
@@ -128,8 +145,10 @@ const routes = [
     const q = body.message || ''
     const d = districts.find((x) => q.includes(x.name.replace('구', ''))) || districts[0]
     const c = categories.find((x) => q.includes(x.name))
-    const picks = restaurants.filter((r) => r.districtId === d.districtId && (!c || r.categoryId === c.categoryId) && !r.collecting).sort(sorters.score).slice(0, 3)
+    const maxPrice = /가성비|저렴|싼/.test(q) ? 2 : null
+    const picks = restaurants.filter((r) => r.districtId === d.districtId && (!c || r.categoryId === c.categoryId) && (!maxPrice || r.priceLevel <= maxPrice) && !r.collecting).sort(sorters.score).slice(0, 3)
     return { sessionId: body.sessionId || crypto.randomUUID(),
+      conditions: { district: d.name, category: c?.name || '', maxPrice: maxPrice || '' },
       answer: `${d.name}${c ? ' · ' + c.name : ''} 조건으로 ${picks.length}곳을 골랐어요. 점수와 가격은 밥풀 DB 값 그대로예요.`,
       recommendations: picks.map((r, i) => ({ ...card(r), reason: ['신뢰 리뷰어 평가가 가장 높아요', '혼밥하기 좋고 회전이 빨라요', '가격 대비 만족도가 높아요'][i] })) }
   }],

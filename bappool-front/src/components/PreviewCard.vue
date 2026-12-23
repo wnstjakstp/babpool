@@ -1,41 +1,39 @@
 <script setup>
 import Icon from './Icon.vue'
-import ScoreBadge from './ScoreBadge.vue'
-import { gradeOf, scoreText, price } from '@/utils/score'
-import { tone } from '@/utils/format'
+import Thumb from './Thumb.vue'
+import ScoreLine from './ScoreLine.vue'
+import { price } from '@/utils/score'
 defineProps({ r: { type: Object, required: true }, oneLine: String })
 defineEmits(['close'])
 </script>
 <template>
-  <div class="pv">
-    <button class="x" @click="$emit('close')"><Icon name="x" :size="18" /></button>
+  <section class="pv" :aria-label="`${r.name} 미리보기`">
+    <button type="button" class="icon-btn x" aria-label="미리보기 닫기" @click="$emit('close')"><Icon name="x" :size="18" /></button>
     <div class="top">
-      <div class="thumb" :style="{ background: tone(r.restaurantId) }" />
+      <Thumb :src="r.thumbnailUrl" :category="r.categoryName" class="th" />
       <div class="info">
-        <b>{{ r.name }}</b>
-        <div class="meta">{{ r.categoryName }} · {{ price(r.priceLevel) }} · {{ r.districtName }}</div>
-        <div class="score"><strong :class="gradeOf(r)">{{ scoreText(r) }}</strong><ScoreBadge :grade="gradeOf(r)" small /><span>후기 {{ r.reviewCount }}</span></div>
+        <h2 class="name">{{ r.name }}</h2>
+        <p class="meta">{{ r.districtName }} · {{ r.categoryName }} · {{ price(r.priceLevel) }}</p>
+        <ScoreLine :r="r" />
       </div>
     </div>
-    <div v-if="oneLine" class="ai"><Icon name="spark" :size="15" />{{ oneLine }}</div>
+    <p v-if="oneLine" class="ai"><Icon name="spark" :size="16" class="sp" /><span><b>AI 요약</b> {{ oneLine }}</span></p>
     <div class="acts">
-      <RouterLink :to="`/restaurants/${r.restaurantId}`" class="btn btn-primary btn-sm" style="flex:1">상세 보기</RouterLink>
-      <RouterLink :to="`/restaurants/${r.restaurantId}/review`" class="btn btn-line btn-sm" style="flex:1">후기 쓰기</RouterLink>
+      <RouterLink :to="`/restaurants/${r.restaurantId}`" class="btn btn-primary btn-sm">상세 보기</RouterLink>
+      <RouterLink :to="`/restaurants/${r.restaurantId}/review`" class="btn btn-line btn-sm">후기 쓰기</RouterLink>
     </div>
-  </div>
+  </section>
 </template>
 <style scoped>
-.pv { position: relative; width: 340px; background: #fff; border-radius: 20px; box-shadow: var(--sh-3); padding: 16px; }
-.x { position: absolute; right: 12px; top: 12px; color: var(--gray-400); }
-.top { display: flex; gap: 12px; }
-.thumb { width: 76px; height: 76px; border-radius: 14px; flex: none; }
-b { font-size: 17px; font-weight: 800; display: block; padding-right: 20px; }
-.meta { font-size: 13px; color: var(--gray-600); margin: 3px 0 7px; }
-.score { display: flex; align-items: center; gap: 6px; }
-.score span { font-size: 12px; color: var(--gray-400); }
-strong { font-size: 20px; font-weight: 800; }
-strong.HONOR, strong.RECOMMENDED { color: var(--brand); }
-.ai { display: flex; gap: 6px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--gray-50); font-size: 13px; color: var(--gray-700); line-height: 1.5; }
-.ai :deep(svg) { color: var(--brand); margin-top: 2px; }
-.acts { display: flex; gap: 8px; margin-top: 12px; }
+.pv { position: relative; width: 360px; background: var(--white); border-radius: var(--r-lg); box-shadow: var(--sh-3); padding: var(--s-4); }
+.x { position: absolute; right: var(--s-2); top: var(--s-2); }
+.top { display: flex; gap: var(--s-3); align-items: center; }
+.th { width: 76px; height: 76px; }
+.info { min-width: 0; flex: 1; }
+.name { font-size: var(--fs-body); padding-right: var(--s-6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { font-size: var(--fs-sub); color: var(--gray-600); }
+.ai { display: flex; gap: var(--s-2); margin-top: var(--s-3); padding: var(--s-3); border-radius: var(--r-md); background: var(--gray-50); font-size: var(--fs-sub); color: var(--gray-700); line-height: 1.6; }
+.sp { color: var(--brand); margin-top: 2px; }
+.ai b { color: var(--ink); }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); margin-top: var(--s-3); }
 </style>

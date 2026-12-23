@@ -3,11 +3,12 @@
 import { ref, reactive, computed, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import Icon from '@/components/Icon.vue'
+import Thumb from '@/components/Thumb.vue'
 import StarRating from '@/components/StarRating.vue'
 import { restaurantApi, reviewApi, uploadApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/stores/toast'
-import { today, tone } from '@/utils/format'
+import { today } from '@/utils/format'
 
 const route = useRoute(); const router = useRouter()
 const auth = useAuthStore(); const toast = useToast()
@@ -70,41 +71,41 @@ onMounted(async () => {
     <div class="wrap">
       <form class="card form" @submit.prevent="submit">
         <div class="head">
-          <div class="thumb" :style="{ background: tone(restaurantId) }" />
-          <div><span class="muted">{{ editId ? '후기 수정' : '후기 쓰기' }}</span><b>{{ rest?.name || '...' }}</b></div>
-          <span class="mytrust"><Icon name="shield" :size="14" />내 신뢰도 {{ auth.me?.trustScore }} · 가중치 {{ weight }}</span>
+          <Thumb :src="rest?.thumbnailUrl" :category="rest?.categoryName" :icon="24" class="th" />
+          <div><span class="muted">{{ editId ? '후기 수정' : '후기 쓰기' }}</span><h1>{{ rest?.name || '불러오는 중…' }}</h1></div>
+          <span class="mytrust"><Icon name="shield" :size="14" />내 후기는 {{ weight }}배로 반영돼요</span>
         </div>
 
-        <label class="label big">이 집, 몇 점인가요? <i>*</i></label>
-        <div class="main-star"><StarRating v-model="f.rating" :readonly="false" :size="42" /><b>{{ f.rating ? f.rating.toFixed(1) : '0.0' }}</b><span class="muted">0.5점 단위</span></div>
-        <p v-if="errors.rating" class="help error">{{ errors.rating }}</p>
+        <h2 class="label big">이 집, 몇 점인가요? <i>*</i></h2>
+        <div class="main-star"><StarRating v-model="f.rating" label="종합 별점" :readonly="false" :size="42" /><b>{{ f.rating ? f.rating.toFixed(1) : '0.0' }}</b><span class="muted">0.5점 단위</span></div>
+        <p v-if="errors.rating" class="help error" role="alert">{{ errors.rating }}</p>
 
         <div class="subs">
           <div v-for="[k, label] in [['taste', '맛'], ['service', '서비스'], ['mood', '분위기'], ['valueForMoney', '가성비']]" :key="k" class="sub">
-            <span>{{ label }} <small>선택</small></span><StarRating v-model="f[k]" :readonly="false" :size="20" />
+            <span>{{ label }} <small>선택</small></span><StarRating v-model="f[k]" :label="`${label} 별점`" :readonly="false" :size="20" />
           </div>
         </div>
 
         <div class="date-row">
-          <div><label class="label">방문일 <i>*</i></label><input v-model="f.visitDate" type="date" class="input" :max="today()" :class="{ error: errors.visitDate }" /></div>
+          <div><label class="label" for="visitDate">방문일 <i>*</i></label><input id="visitDate" v-model="f.visitDate" :aria-invalid="!!errors.visitDate" type="date" class="input" :max="today()" :class="{ error: errors.visitDate }" /></div>
           <p class="help">1년 지난 방문은 가중치가 조금 줄어요</p>
         </div>
-        <p v-if="errors.visitDate" class="help error">{{ errors.visitDate }}</p>
+        <p v-if="errors.visitDate" class="help error" role="alert">{{ errors.visitDate }}</p>
 
-        <label class="label" style="margin-top:18px">후기 <i>*</i></label>
-        <div class="ta"><textarea v-model="f.content" class="input" rows="4" maxlength="1000" :class="{ error: errors.content }" placeholder="맛, 양, 분위기, 웨이팅 등 다른 사람에게 도움이 될 이야기를 남겨 주세요 (20자 이상)" /><span>{{ f.content.length }} / 1000</span></div>
-        <p v-if="errors.content" class="help error">{{ errors.content }}</p>
+        <label class="label ct" for="content">후기 <i>*</i></label>
+        <div class="ta"><textarea id="content" v-model="f.content" :aria-invalid="!!errors.content" class="input" rows="4" maxlength="1000" :class="{ error: errors.content }" placeholder="맛, 양, 분위기, 웨이팅 등 다른 사람에게 도움이 될 이야기를 남겨 주세요 (20자 이상)" /><span>{{ f.content.length }} / 1000</span></div>
+        <p v-if="errors.content" class="help error" role="alert">{{ errors.content }}</p>
 
         <div class="photos">
-          <div v-for="(u, i) in f.imageUrls" :key="u" class="ph"><img :src="u" alt="" /><button type="button" @click="f.imageUrls.splice(i, 1)"><Icon name="x" :size="14" /></button></div>
-          <button v-if="f.imageUrls.length < 5" type="button" class="add" :disabled="uploading" @click="fileInput.click()"><Icon name="photo" :size="20" />{{ uploading ? '올리는 중' : `${f.imageUrls.length}/5` }}</button>
+          <div v-for="(u, i) in f.imageUrls" :key="u" class="ph"><img :src="u" :alt="`첨부 사진 ${i + 1}`" /><button type="button" :aria-label="`첨부 사진 ${i + 1} 지우기`" @click="f.imageUrls.splice(i, 1)"><Icon name="x" :size="14" /></button></div>
+          <button v-if="f.imageUrls.length < 5" type="button" class="add" aria-label="사진 추가" :disabled="uploading" @click="fileInput.click()"><Icon name="photo" :size="20" />{{ uploading ? '올리는 중' : `${f.imageUrls.length}/5` }}</button>
           <input ref="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden @change="onFiles" />
           <p class="tip">자세한 글과 사진은 신뢰도를 올려요.<br />신뢰도가 높을수록 내 후기가 점수에 더 크게 반영돼요.</p>
         </div>
 
         <div class="acts">
-          <button type="button" class="btn btn-gray" style="flex:1" @click="router.back()">취소</button>
-          <button type="submit" class="btn btn-primary" style="flex:2" :disabled="saving">{{ saving ? '저장 중…' : editId ? '수정하기' : '등록하기' }}</button>
+          <button type="button" class="btn btn-gray btn-lg cancel" @click="router.back()">취소</button>
+          <button type="submit" class="btn btn-primary btn-lg save" :disabled="saving">{{ saving ? '저장 중…' : editId ? '수정하기' : '등록하기' }}</button>
         </div>
       </form>
     </div>
@@ -112,26 +113,37 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.wrap { max-width: 720px; margin: 0 auto; padding: 32px 20px 80px; }
-.form { padding: 26px 30px; }
-.head { display: flex; align-items: center; gap: 12px; padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--gray-100); }
-.thumb { width: 52px; height: 52px; border-radius: 12px; }
-.head .muted { font-size: 13px; } .head b { display: block; font-size: 19px; font-weight: 900; }
-.mytrust { margin-left: auto; display: flex; gap: 5px; align-items: center; font-size: 12px; font-weight: 700; color: var(--brand); background: var(--brand-50); border-radius: 8px; padding: 6px 10px; }
-.label i { color: var(--brand); font-style: normal; }
-.label.big { font-size: 15px; color: var(--ink); }
-.main-star { display: flex; align-items: center; gap: 14px; }
-.main-star b { font-size: 26px; } .main-star .muted { font-size: 13px; }
-.subs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 30px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--gray-50); }
-.sub { display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 600; color: var(--gray-600); }
-.sub small { color: var(--gray-400); font-weight: 500; }
-.date-row { display: flex; align-items: flex-end; gap: 14px; margin-top: 18px; }
-.date-row > div { width: 230px; } .date-row .help { padding-bottom: 16px; }
-.ta { position: relative; } .ta span { position: absolute; right: 12px; bottom: 10px; font-size: 12px; color: var(--gray-400); }
-.photos { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
-.ph { position: relative; width: 72px; height: 72px; } .ph img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; }
-.ph button { position: absolute; right: -6px; top: -6px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); color: #fff; display: flex; align-items: center; justify-content: center; }
-.add { width: 72px; height: 72px; border-radius: 12px; border: 1.5px dashed var(--gray-300); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--gray-500); }
-.tip { margin-left: 8px; font-size: 12px; color: var(--gray-500); line-height: 1.6; }
-.acts { display: flex; gap: 8px; margin-top: 24px; }
+.wrap { max-width: 720px; margin: 0 auto; padding: var(--s-6) var(--s-4) var(--s-7); }
+.form { padding: var(--s-5) var(--s-6); }
+.head { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-5); margin-bottom: var(--s-5); border-bottom: 1px solid var(--gray-200); }
+.th { width: 56px; height: 56px; }
+.head .muted { font-size: var(--fs-sub); }
+.head h1 { font-size: 20px; }
+.mytrust { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: var(--fs-sub); font-weight: 600; color: var(--gray-700); background: var(--gray-100); border-radius: var(--r-sm); padding: 6px 10px; }
+.mytrust svg { color: var(--brand); }
+.label i { color: var(--brand-strong); font-style: normal; }
+.label.big { font-size: var(--fs-body); color: var(--ink); }
+.main-star { display: flex; align-items: center; gap: var(--s-3); }
+.main-star b { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.main-star .muted { font-size: var(--fs-sub); }
+.subs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3) var(--s-6); margin-top: var(--s-4); padding: var(--s-4); border-radius: var(--r-md); background: var(--gray-50); }
+.sub { display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-sub); font-weight: 600; color: var(--gray-800); }
+.sub small { font-size: var(--fs-badge); color: var(--gray-600); font-weight: 500; }
+.date-row { display: flex; align-items: flex-end; gap: var(--s-4); margin-top: var(--s-5); }
+.date-row > div { width: 230px; }
+.date-row .help { padding-bottom: 14px; }
+.ct { margin-top: var(--s-5); }
+.ta { position: relative; }
+.ta textarea { padding-bottom: var(--s-6); }
+.ta span { position: absolute; right: var(--s-4); bottom: 10px; font-size: var(--fs-badge); color: var(--gray-600); font-variant-numeric: tabular-nums; }
+.photos { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+.ph { position: relative; width: 72px; height: 72px; }
+.ph img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--r-md); }
+.ph button { position: absolute; right: -6px; top: -6px; width: 24px; height: 24px; border-radius: 50%; background: var(--ink); color: var(--white); display: flex; align-items: center; justify-content: center; }
+.add { width: 72px; height: 72px; border-radius: var(--r-md); border: 1px dashed var(--gray-400); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-badge); color: var(--gray-600); transition: background var(--fast), border-color var(--fast); }
+.add:hover:not(:disabled) { background: var(--gray-50); border-color: var(--gray-600); }
+.tip { margin-left: var(--s-2); font-size: var(--fs-sub); color: var(--gray-600); line-height: 1.6; }
+.acts { display: flex; gap: var(--s-2); margin-top: var(--s-5); }
+.cancel { flex: 1; } .save { flex: 2; }
+@media (max-width: 640px) { .form { padding: var(--s-4); } .subs { grid-template-columns: 1fr; } .mytrust { display: none; } }
 </style>

@@ -56,4 +56,13 @@ public class RestaurantService {
     public List<RestaurantCard> favorites(Long userId) {
         return restaurantMapper.findFavorites(userId);
     }
+
+    /** API-S04 지도 범위 안 가게 (최대 200곳) */
+    public List<RestaurantCard> inBounds(double swLat, double swLng, double neLat, double neLng,
+                                         Integer categoryId, Long userId) {
+        if (swLat > neLat || swLng > neLng) {   // 남서가 북동보다 크면 좌표가 뒤집힌 것
+            throw new ApiException(ErrorCode.VALIDATION_ERROR);
+        }
+        return restaurantMapper.findInBounds(swLat, swLng, neLat, neLng, categoryId, userId);
+    }
 }

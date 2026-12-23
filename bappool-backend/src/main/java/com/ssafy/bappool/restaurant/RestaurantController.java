@@ -26,7 +26,9 @@ public class RestaurantController {
     @GetMapping
     public PageResponse<RestaurantCard> list(@ModelAttribute RestaurantSearch cond,
                                              @RequestParam(required = false) Integer page,
-                                             @RequestParam(required = false) Integer size) {
+                                             @RequestParam(required = false) Integer size,
+                                             @LoginUser(required = false) SessionUser user) {
+        cond.setUserId(user == null ? null : user.userId());   // URL 의 userId 는 무시하고 세션 값으로 덮어씀
         return restaurantService.search(cond, page, size);
     }
 
@@ -63,8 +65,11 @@ public class RestaurantController {
      */
     @GetMapping("/in-bounds")
     public List<RestaurantCard> inBounds(@RequestParam double swLat, @RequestParam double swLng,
-                                         @RequestParam double neLat, @RequestParam double neLng) {
-        throw new ApiException(ErrorCode.NOT_IMPLEMENTED);
+                                         @RequestParam double neLat, @RequestParam double neLng,
+                                         @RequestParam(required = false) Integer categoryId,
+                                         @LoginUser(required = false) SessionUser user) {
+        Long userId = (user == null) ? null : user.userId();
+        return restaurantService.inBounds(swLat, swLng, neLat, neLng, categoryId, userId);
     }
 
     /**

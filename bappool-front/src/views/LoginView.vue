@@ -6,7 +6,6 @@ import Icon from '@/components/Icon.vue'
 import AuthShell from './AuthShell.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useToast } from '@/stores/toast'
-import { USE_MOCK } from '@/api/http'
 
 const route = useRoute(); const router = useRouter()
 const auth = useAuthStore(); const toast = useToast()
@@ -28,20 +27,22 @@ const fillDemo = () => { email.value = 'junseo@bappool.com'; password.value = 'p
 <template>
   <AuthShell title="다시 만나서 반가워요" sub="로그인하고 믿을 만한 후기를 남겨보세요">
     <form class="fields" @submit.prevent="submit">
-      <div><label class="label">이메일</label><div class="iw"><Icon name="mail" :size="18" /><input v-model="email" class="input" type="email" placeholder="you@bappool.com" autocomplete="email" /></div></div>
-      <div><label class="label">비밀번호</label><div class="iw"><Icon name="lock" :size="18" /><input v-model="password" class="input" type="password" placeholder="8자 이상" autocomplete="current-password" /></div></div>
-      <p v-if="error" class="help error">{{ error }}</p>
+      <div><label class="label" for="email">이메일</label><div class="iw"><Icon name="mail" :size="18" /><input id="email" v-model="email" :aria-invalid="!!error" class="input" type="email" placeholder="you@bappool.com" autocomplete="email" /></div></div>
+      <div><label class="label" for="password">비밀번호</label><div class="iw"><Icon name="lock" :size="18" /><input id="password" v-model="password" :aria-invalid="!!error" class="input" type="password" placeholder="비밀번호 입력" autocomplete="current-password" /></div></div>
+      <p v-if="error" class="help error" role="alert">{{ error }}</p>
       <button class="btn btn-primary btn-lg btn-block" :disabled="loading">{{ loading ? '로그인 중…' : '로그인' }}</button>
     </form>
     <p class="foot">아직 회원이 아니신가요? <RouterLink to="/signup">회원가입</RouterLink></p>
-    <button class="demo" type="button" @click="fillDemo"><Icon name="info" :size="16" />시연 계정 채우기 · junseo@bappool.com / pool1234<span v-if="USE_MOCK"> (mock)</span></button>
+    <button class="btn btn-gray btn-sm btn-block demo" type="button" @click="fillDemo"><Icon name="info" :size="16" />시연 계정으로 채우기</button>
   </AuthShell>
 </template>
 
 <style scoped>
-.fields { display: flex; flex-direction: column; gap: 14px; }
-.iw { position: relative; } .iw :deep(svg) { position: absolute; left: 16px; top: 17px; color: var(--gray-400); }
+.iw { position: relative; }
+.iw svg { position: absolute; left: var(--s-4); top: 15px; color: var(--gray-500); pointer-events: none; }
 .iw .input { padding-left: 44px; }
-.foot { text-align: center; font-size: 14px; color: var(--gray-600); margin-top: 18px; } .foot a { color: var(--brand); font-weight: 700; }
-.demo { width: 100%; display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 18px; padding: 11px; border-radius: 12px; background: var(--gray-50); font-size: 12px; color: var(--gray-600); }
+.fields .help { margin: 0; }
+.foot a { display: inline-block; padding: var(--s-1); color: var(--brand-strong); font-weight: 700; }
+.foot a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.demo { margin-top: var(--s-3); }
 </style>
